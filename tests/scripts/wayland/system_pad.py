@@ -48,7 +48,7 @@ def seen(text, limit=40):
     print("BAD   the log never said:", text); fcntl.ioctl(fd, 0x5502); sys.exit(1)
 def at(t): time.sleep(max(0, t - time.time()))
 t = seen("sound device opened"); t = seen("not in use"); print("made and found:", name)
-at(t + 1.5); press(B); at(t + 3.5); press(A); t = seen("the player uses the controller"); at(t + 1.6); send((ABS, HY, -1)); time.sleep(.09); send((ABS, HY, 0)); at(t + 2.2); press(A)
+at(t + 1.5); press(B); at(t + 3.5); press(A); t = seen("the player uses the controller"); at(t + 1.6); send((ABS, HY, -1)); time.sleep(.09); send((ABS, HY, 0)); at(t + 2.2); press(A); at(t + 3.2); press(A)      # PLAY SOLO, then the map that is chosen already
 t = seen("match started"); at(t + 5); send((ABS, right[0], int(mid + .75 * (mid - 1)))); time.sleep(.6); send((ABS, right[0], mid)); at(t + 6.2); send((ABS, Y, 0)); time.sleep(1.5); send((ABS, Y, mid))
 at(t + 9); T = ABS if pull else KEY; send((T, LT, pull or 1)); at(t + 9.9); send((T, RT, pull or 1)); at(t + 10.9); send((T, RT, 0)); send((T, LT, 0)); at(t + 12); press(START); at(t + 13.6); press(B); at(t + 14.6); fcntl.ioctl(fd, 0x5502)
 shots = [q for q in felt if t + 9.8 < q[0] < t + 11.4]; print("felt: %d times in all, %d of them while shooting, the strongest %d %% big motor, %d %% small motor" % (len(felt), len(shots), max((q[1] for q in shots), default=0) * 100 // 65535, max((q[2] for q in shots), default=0) * 100 // 65535)); ok = bool(shots) == motor; print("played and gone" if ok else "BAD   the shots were not felt"); sys.exit(not ok)

@@ -15,6 +15,9 @@ wait .4
 Sam:  pad press right
 Sam:  pad press a
 Sam:  wait .6
+Sam:  assert screen == maps
+Sam:  pad press a
+Sam:  wait .6
 Sam:  assert screen == host
 Sam:  pad press up
 Sam:  pad press left
