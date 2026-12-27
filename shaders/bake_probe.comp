@@ -1,0 +1,23 @@
+#version 460
+// Light in the open air: every probe collects what comes from all sides, for people, guns, carts and everything without a lightmap. One probe per call.
+layout(local_size_x = 16) in;
+#include "bake_trace.glsl"
+#define NEAR_THINGS 1.1       // a probe may stand inside of a clothes rack or a pallet. It stands for the air around, so what is closer than this and gets its light from the probes itself does not count
+void main() {
+    uint i = p.first + gl_GlobalInvocationID.x; if (i >= W.probe_count || gl_GlobalInvocationID.x >= p.count) return;
+    uvec3 g = uvec3(i % W.probe_n[0], i / W.probe_n[0] % W.probe_n[1], i / W.probe_n[0] / W.probe_n[1]); vec3 o = W.probe_lo + vec3(g) * W.probe_step; vec4 s[16]; for (int k = 0; k < 16; k++) s[k] = vec4(0.0); uint rays = p.step_; float bad = 0.0; uvec2 id = uvec2(i, 4242u);
+    vec2 start = seed2(id, 1u); vec3 salt = vec3(hash_f(id, 91u), hash_f(id, 92u), hash_f(id, 93u));
+    for (uint r = 0u; r < min(rays, 4096u); r++) {
+        vec2 u = r2(r, start); float z = 1.0 - 2.0 * u.x, q = sqrt(max(1.0 - z * z, 0.0)), t = u.y * 2.0 * PI; vec3 d = vec3(q * cos(t), z, q * sin(t)); Hit h; Groups e; float f = 1.0 / float(rays);
+        if (!trace(o, d, 0.0, NEAR_THINGS, SEE_BIG, h) && !trace(o, d, NEAR_THINGS, 300.0, SEE_ALL, h)) { e = Groups(vec4[4](vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0))); add_sky(e, d, PI * f); s[0] += e.g[0].x * vec4(1.0, 2.0 * d); s[14] += e.g[3].z * vec4(1.0, 2.0 * d); continue; }
+        if (!hit_light(h, o, d, fract(salt + float(r) * vec3(0.8191725134, 0.6710436067, 0.5497004779)), e)) { bad += h.t < 6.0 ? f : 0.0; continue; }
+        e.g[0].x += ambient(h.t); for (int k = 0; k < 16; k++) s[k] += e.g[k >> 2][k & 3] * f * vec4(1.0, 2.0 * d);
+    }
+    for (uint k = 0u; k < min(W.lamp_count, 2048u); k++) {
+        BakeLamp L = W.lamps.v[k]; vec3 d = L.pos - o; float reach = L.radius + max(L.half_w, L.half_h); if (dot(d, d) > reach * reach) continue; vec2 at = seed2(id, k * 2u + 11u);
+        for (uint j = 0u; j < 16u; j++) { vec3 l; float e, dist; if (!lamp_sample(L, o, r2(j, at), l, e, dist)) continue; e *= min(1.0, dist * dist / 1.6);       // a probe stands for all the air 0.8 m around it, so a lamp right beside it must not count in full
+            if (e < 1e-6 || blocked(o, l, 0.0, min(NEAR_THINGS, lamp_gap(dist)), SEE_BIG) || blocked(o, l, NEAR_THINGS, lamp_gap(dist), SEE_ALL)) continue; s[L.group] += e / 16.0 * vec4(0.25, 0.5 * l); }
+    }
+    for (uint k = 0u; k < 16u; k++) W.probes_new.v[i * 16u + k] = s[k];
+    W.probe_bad.v[i] = uint(bad * 1000.0);
+}

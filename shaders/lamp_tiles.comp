@@ -1,0 +1,48 @@
+#version 460
+// Which lamps of the map can show a highlight in each 8 x 8 pixel tile: at most 8, the strongest first. The shading pass then never has to search.
+// Looks at 2 x 2 pixels in each quarter of the tile, other ones in every frame. The smoothest of the four sees the farthest, the dullest the widest: together they find the lamps for both, also where water and a far-away
+// cut-out (blood, paint, leaves) alternate from pixel to pixel. One work group covers 8 x 4 tiles = 64 x 32 pixels.
+#include "common.glsl"
+layout(local_size_x = 8, local_size_y = 4) in;
+PUSH(PushImage)
+#include "lamps.glsl"
+shared uint far_mask[LIGHT_WORDS];                          // lamps from the far end of the store that a level surface somewhere in this work group can mirror
+uint id[8]; float best[8]; int n = 0;
+void offer(uint i, float e) {                               // keeps the list sorted, strongest first
+    int k = 0; while (k < n && id[k] != i) k++; if (k < n) { if (e <= best[k]) return; best[k] = e; } else { if (n < 8) k = n++; else if (e > best[7]) k = 7; else return; id[k] = i; best[k] = e; }
+    for (; k > 0 && best[k] > best[k - 1]; k--) { float f = best[k]; best[k] = best[k - 1]; best[k - 1] = f; uint j = id[k]; id[k] = id[k - 1]; id[k - 1] = j; }
+}
+struct Spot { vec3 w, r, rf; float a, reach, range, level, known, away, spread; };      // one pixel the tile looks at
+void consider(uint i, Spot s) {
+    GpuLamp q = G.lamps.v[i]; vec3 e = q.pos - s.w; vec2 hs = unpackHalf2x16(q.size); float d2 = dot(e, e), m = dot(s.r, e), size = max(hs.x, hs.y), side = m * s.reach + size * 1.5; if (m <= 0.0 || d2 - m * m > side * side) return;
+    Lamp L = lamp_unpack(q); float dist = sqrt(d2), k = lamp_arrives(L, e, dist, s.r, s.rf, s.reach, s.range, s.level) * lum(L.color); if (k <= 0.0) return;
+    k *= (L.flags & LF_BRIGHT) != 0u ? mix(1.0, lamp_seen(vec4(s.away), vec4(s.spread), dist).x, s.known) : 1.0 - s.known; float wide = s.a + 0.02 + size / (2.0 * dist); k /= sq(1.0 + (d2 - m * m) / max(4.0 * m * m * wide * wide, 1e-6)); if (k > 1e-6) offer(i, k);
+}
+// Same rule as lamp_streak(), made wider by the size of the work group on screen: which lamps stand close enough to the mirror direction of a level surface between the floor and FLOOR_TOP?
+void find_far(uint count) {
+    vec2 k = vec2(1.0 / G.proj_x, -1.0 / G.proj_y), h = vec2(64.0, 32.0) * G.inv_res, m = (vec2(gl_WorkGroupID.xy) + 0.5) * h * 2.0 - 1.0; float e = length(h * k) * 1.1;      // e: half diagonal per metre of depth
+    vec3 u = transpose(mat3(G.view)) * vec3(m * k, -1.0); float len = length(u), down0 = -u.y - e, down1 = -u.y + e;                                                                   // u: along the view ray, per metre of depth
+    float high = G.cam.y - G.floor_y, t0 = high > FLOOR_TOP ? (down1 > 1e-4 ? (high - FLOOR_TOP) / down1 : 1e9) : 0.0, t1 = min(down0 > 1e-4 ? (high + 0.1) / down0 : 250.0, 250.0); if (t0 >= t1) return;      // the stretch of the ray where such a surface can be
+    vec3 r = vec3(u.x, -u.y, u.z) / len; float flat_r = length(r.xz), wide = acos(MIRROR_COS) + e / len, U = len * len, B = dot(r, u);
+    for (uint i = gl_LocalInvocationIndex; i < count; i += 32u) {
+        GpuLamp L = G.lamps.v[i]; if ((L.misc >> 16 & 255u) == 0u) continue; vec3 d = L.pos - G.cam; float A = dot(r, d), D = dot(d, d), E = dot(d, u), side = abs(d.x * r.z - d.z * r.x), s = (B * D - A * E) / min(B * E - A * U, -1e-6);      // s: where on the ray the lamp comes closest to the mirror direction
+        float t[3] = float[3](t0, t1, clamp(s, t0, t1)), far2 = 0.0; bool hit = false; for (int j = 0; j < 3; j++) { vec3 q = d - u * t[j]; float l2 = max(dot(q, q), 0.01), l = sqrt(l2); far2 = max(far2, l2); hit = hit || acos(clamp(dot(r, q) / l, -1.0, 1.0)) < wide + e * t[j] / l; }
+        float l = sqrt(far2); if (hit && side < MIRROR_SIDE * max(flat_r, 0.2) * l + e * (t1 + l)) atomicOr(far_mask[i >> 5], 1u << (i & 31u));
+    }
+}
+void main() {
+    uint count = min(G.light_count - G.moving_lights, 255u); if (gl_LocalInvocationIndex < LIGHT_WORDS) far_mask[gl_LocalInvocationIndex] = 0u; barrier(); find_far(count); barrier();
+    uvec2 c = gl_GlobalInvocationID.xy; if (any(greaterThanEqual(vec2(c), p.size))) return;
+    const ivec2 AT[4] = ivec2[4](ivec2(0, 1), ivec2(1, 1), ivec2(1, 0), ivec2(0, 0)); ivec2 shift = ivec2(G.frame % 3u, G.frame / 3u % 3u); uint moving = min(G.moving_lights, uint(MAX_LIGHTS)), words = min((G.light_count + 31u) >> 5, uint(LIGHT_WORDS));
+    for (int k = 0; k < 4; k++) {
+        ivec2 px = min(ivec2(c) * TILE + ivec2(k & 1, k >> 1) * (TILE / 2) + shift, ivec2(G.res) - 2); vec2 uv = (vec2(px) + 1.0) * G.inv_res; vec4 ds = textureGather(sampler2D(t2d[G.tex_depth], smp[SMP_POINT]), uv), rs = textureGather(sampler2D(t2d[G.tex_nr], smp[SMP_POINT]), uv, 2);
+        int pick = -1; float dull = 0.0; for (int j = 0; j < 4; j++) if (ds[j] > 0.0 && !depth_is_vm(ds[j]) && rs[j] < 0.68) { dull = max(dull, rs[j]); if (pick < 0 || rs[j] < rs[pick]) pick = j; }
+        if (pick < 0) continue; px += AT[pick]; float d = ds[pick]; vec4 nr = FETCH(G.tex_nr, px);
+        Spot s; s.w = WORLD_FROM_DEPTH((vec2(px) + 0.5) * G.inv_res, d); vec3 v = normalize(G.cam - s.w), nn = unpack_normal(nr); s.r = reflect(-v, nn); s.rf = vec3(-v.x, v.y, -v.z); s.a = max(sq(nr.b), 0.0009); s.reach = lamp_reach(max(sq(dull), 0.0009)) * 1.15 + 0.05; s.level = lamp_level(nn.y + 0.05, s.w.y); s.range = lamp_range(s.a); s.known = 0.0; s.away = 1.0; s.spread = 0.0;
+        if ((G.flags & FF_REFLECTIONS) != 0u) { bool big = float(textureSize(t2d[G.tex_refl_info], 0).x) > G.res.x * 0.75; vec3 ri = FETCH(G.tex_refl_info, big ? px : max(px - HALF_SHIFT, ivec2(0)) >> 1).rgb; s.known = ri.r; s.away = ri.g; s.spread = ri.b; }
+        uint cell = cluster_index(s.w); for (uint w = moving >> 5; w < words; w++) { uint bits = G.clusters.v[cell].mask[w]; if (w == moving >> 5) bits &= ~((1u << (moving & 31u)) - 1u); while (bits != 0u) { uint i = w * 32u + uint(findLSB(bits)) - moving; bits &= bits - 1u; if (i < count) consider(i, s); } }
+        if (s.level > 0.0) for (uint w = 0u; w * 32u < count; w++) { uint bits = far_mask[w]; while (bits != 0u) { uint i = w * 32u + uint(findLSB(bits)); bits &= bits - 1u; consider(i, s); } }
+    }
+    uvec2 o = uvec2(0xffffffffu); for (int k = 0; k < n && best[k] > best[0] * 0.01; k++) { int s = (k & 3) * 8; o[k >> 2] = o[k >> 2] & ~(255u << s) | id[k] << s; }
+    uint at = (c.y * G.tiles_x + c.x) * 2u; RwUintBuf(G.tiles).v[at] = o.x; RwUintBuf(G.tiles).v[at + 1u] = o.y;
+}

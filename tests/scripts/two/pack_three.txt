@@ -1,0 +1,29 @@
+# Three guests want the map at the same time. Two get it, the third one reads that he is next, and in the end all four are there.
+# Played by tools/test_maps.py, which makes the finished games.
+folders: Sam whole, Alex bare, Kim bare, Bo bare
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  set map carrier
+Sam:  wait 3
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until map_step == offer 40
+meet first 0
+Kim:  join "Sam's store" "mop-bucket-27" wait 0
+Kim:  wait until map_step == offer 40
+meet second 0
+Bo:   join "Sam's store" "mop-bucket-27" wait 0
+Bo:   wait until map_wait == 1 40
+Bo:   print update_line
+Bo:   assert map_step == look
+meet third 0
+Alex: update yes
+Kim:  update yes
+Bo:   wait until map_step == offer 90
+Bo:   update yes
+Alex: wait until map == carrier 90
+Kim:  wait until map == carrier 90
+Bo:   wait until map == carrier 90
+wait until here == 1 30
+wait until players == 4 30
+meet all_there

@@ -1,0 +1,61 @@
+# Two PCs in one home. Sam opens a room for everybody through the screen, Alex finds it in the list. Then Sam opens one with a password: Alex sees the lock, types a wrong password first and then the right one.
+options: --homes normal,same
+load store 7
+menu main
+wait .5
+Sam:  click 656 936
+Sam:  wait .4
+Sam:  click 1175 448
+Sam:  wait .3
+Sam:  shot 1_public
+Sam:  click 960 781
+Sam:  wait .5
+Sam:  assert screen == lobby
+Alex: click 900 936
+Alex: wait until rooms == 1 20
+Alex: wait .5
+Alex: shot 2_list
+Alex: click 600 284
+wait until players == 2 30
+Alex: wait .5
+Alex: assert screen == lobby
+Alex: assert room == "Sam's store"
+meet public
+Sam:  shot 3_public_lobby
+Alex: shot 3_public_lobby
+Alex: press Escape
+Alex: wait .3
+Alex: press Left
+Alex: press Return
+Alex: wait until mode == none 5
+Sam:  wait until players == 1 10
+Sam:  press Escape
+Sam:  wait .3
+Sam:  press Left
+Sam:  press Return
+Sam:  wait until mode == none 5
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait 4
+meet locked
+Alex: click 900 936
+# the public room is closed, but Alex was in it and has not heard of that: it may stand in his list for a few seconds more, above the new one or below it
+Alex: wait 8
+Alex: assert rooms == 1
+Alex: shot 4_locked
+Alex: click 600 440
+Alex: wait .4
+Alex: text mop bucket 72
+Alex: press Return
+Alex: wait .3
+Alex: wait until mode == none 30
+Alex: wait .3
+Alex: shot 5_wrong
+Alex: press Backspace
+Alex: press Backspace
+Alex: text 27
+Alex: press Return
+wait until players == 2 30
+Alex: wait .5
+Alex: assert screen == lobby
+Alex: assert password == mop-bucket-27
+Alex: shot 6_in

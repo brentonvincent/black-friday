@@ -1,0 +1,29 @@
+# Alex closes the lid of his laptop in the middle of a wave. When he opens it again, he reads at once what has happened, joins with one click and has his money and his gun.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 30
+Sam:  wait .5
+Sam:  start
+wait until phase == Prep 20
+Sam:  god all
+Sam:  wave 3
+wait until phase == Fight 20
+Sam:  player 1 give bulk_buy grip
+Sam:  player 1 money 4321
+Alex: wait until money == 4321 15
+meet before
+Alex: asleep 30
+Sam:  wait until player1.connected == 0 15
+Alex: wait until mode == none 8
+Alex: assert screen == join
+Alex: assert error == "Your connection was gone for too long. Join the same room again to go on."
+Alex: assert room == "Sam's store"
+Alex: join "Sam's store" "mop-bucket-27"
+Alex: assert money >= 4321
+Alex: assert weapon == bulk_buy
+Alex: assert wave == 3
+Sam:  wait until player1.connected == 1 90
+Sam:  assert players == 2
+wait 1
+meet after

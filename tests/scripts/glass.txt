@@ -1,0 +1,57 @@
+# Windows that burst: the front from inside and outside before and after a few shots, a grenade, fridge doors, the pharmacy counter. shots/glass_*.png
+load store 3
+start
+god ammo
+set auto_light off
+give assembly_required
+teleport 0 0 30 180 0
+wait 1
+shot glass_whole.png
+watch GlassBreak
+look at -2.4 1.6 32.05
+press fire
+wait 0.3
+look at 2.4 1.7 32.05
+press fire
+wait 0.3
+look at 0.6 3.3 32.05
+press fire
+wait 0.5
+assert seen.GlassBreak >= 1
+look 180 8
+shot glass_inside.png
+cam 5.5 1.7 38.5 32 4 66
+shot glass_outside.png
+cam off
+# a grenade in front of the left window takes out what is near it
+teleport -8 0 38.5 0 0
+explode frag at -7.9 1.0 33.4
+wait 0.5
+cam -4.5 1.7 38 28 3 66
+shot glass_blast.png
+cam off
+# fridge doors
+teleport -39.6 0 28.6 180 0
+wait 0.3
+shot glass_fridge_whole.png
+look at -39.9 1.3 31.2
+press fire
+wait 0.3
+look at -38.4 1.3 31.2
+press fire
+wait 0.4
+look 180 0
+shot glass_fridge.png
+# pharmacy counter
+teleport 36.5 0 18.6 180 0
+look at 35.4 1.6 21.8
+press fire
+wait 0.4
+shot glass_pharmacy.png
+# a new match: every pane is whole again
+load store 3
+start
+set hud off
+wait 0.3
+cam -3 1.8 38 20 6 60
+shot glass_new_match.png

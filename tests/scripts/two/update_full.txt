@@ -1,0 +1,36 @@
+# A full disk and a folder that nobody may write to: there is no question then, but a sentence that says what to do. After Alex has made room, "Try again" goes on. Nothing changes at Kim's.
+# Played by tools/test_update.py, which makes the game folders of both versions.
+folders: Sam 1.3, Alex 1.2, Kim 1.2
+disk: Alex full, Kim locked
+after: Alex 1.3, Kim 1.2
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait 3.5
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Kim:  join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until update == failed 60
+Alex: print update_title
+Alex: assert update_title has "There is not enough room on the disk: this needs "
+Alex: assert update_title has " MB are free. Make some room, then try again."
+Alex: assert mode == none
+Kim:  wait until update == failed 60
+Kim:  print update_title
+Kim:  assert update_title has "The game is not allowed to change its own folder. Move "
+Kim:  assert update_title has " to a place that belongs to you, for example your home folder, then try again."
+Kim:  update no
+Kim:  assert update == none
+meet room 0
+Alex: wait 1
+Alex: update yes
+Alex: wait until update == offer 30
+Alex: update yes
+Alex: wait until update == ready 400
+Alex: update restart
+Alex: load store 7
+Alex: assert version == 1.3
+Alex: update back
+Alex: wait until here == 1 30
+Alex: wait 3
+meet in 0
+Sam:  assert players == 2

@@ -1,0 +1,25 @@
+#version 460
+// Reflections of what is already on screen, half size. The mirror ray is followed through the depth image; the color comes from last frame's blurred picture chain,
+// blurrier the rougher the surface and the farther the hit. On rough surfaces the ray also wanders a little around the mirror direction, so that edges in the reflection turn soft. Result: dst = reflected light, dst2 = how sure we are (0 = use probes and lamps instead) and distance to what is reflected.
+#include "common.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+PUSH(PushImage)
+#include "lobe.glsl"
+void nothing(ivec2 c) { imageStore(i2d[p.dst], c, vec4(0.0)); imageStore(i2d[p.dst2], c, vec4(0.0, 1.0, 0.0, 0.0)); }
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(vec2(c), p.size))) return;
+    ivec2 full = HALF_TO_FULL(c); float d = FETCH(G.tex_depth, full).r; vec4 nr = FETCH(G.tex_nr, full); if (d <= 0.0 || depth_is_vm(d) || nr.b > 0.62) { nothing(c); return; }
+    vec2 uv = (vec2(full) + 0.5) * G.inv_res; vec3 w = WORLD_FROM_DEPTH(uv, d), n = unpack_normal(nr), v = normalize(w - G.cam); float z = LINEAR_Z(d), rough = nr.b; vec3 x = ray_noise(c), h = lobe(n, rough * rough * 0.55, x.xy), r = reflect(v, h); if (dot(r, n) < 0.02) r = reflect(v, n); float start = 0.02 + z * 0.004;
+    float len = REFL_RANGE; vec3 a = w + n * start, vr = mat3(G.view) * r; if (vr.z > 0.0) len = min(len, (z - G.znear * 2.0) / vr.z); vec4 h0 = G.vp * vec4(a, 1.0), h1 = G.vp * vec4(a + r * len, 1.0);
+    vec2 s0 = h0.xy / h0.w * 0.5 + 0.5, s1 = h1.xy / h1.w * 0.5 + 0.5; float k0 = 1.0 / h0.w, k1 = 1.0 / h1.w; vec2 ds = s1 - s0; vec2 lim = mix(vec2(0.0) - s0, vec2(1.0) - s0, step(0.0, ds)) / (abs(ds) + 1e-6) * sign(ds + 1e-9); float tmax = min(1.0, min(lim.x, lim.y));       // stop at the border of the picture
+    float px = length(ds * tmax * G.res); int steps = clamp(int(px * p.p1), 8, int(min(p.u0, 64u))); float dt = tmax / float(steps), t = dt * (0.3 + 0.7 * x.z), prev = 0.0, hit = -1.0;
+    for (int i = 0; i < steps; i++, prev = t, t += dt) {
+        float q = LINEAR_Z(TEXL(G.tex_depth, SMP_POINT, s0 + ds * t, 0.0).r), ray = 1.0 / mix(k0, k1, t), ray_prev = 1.0 / mix(k0, k1, prev), thick = max(abs(ray - ray_prev), 0.05 + 0.02 * ray);
+        if (ray > q && min(ray, ray_prev) < q + thick) { float lo = prev, hi = t; for (int b = 0; b < 5; b++) { float m = (lo + hi) * 0.5; if (1.0 / mix(k0, k1, m) > LINEAR_Z(TEXL(G.tex_depth, SMP_POINT, s0 + ds * m, 0.0).r)) hi = m; else lo = m; } hit = hi; break; }
+        if (t >= tmax) break;
+    }
+    if (hit < 0.0) { nothing(c); return; }
+    vec2 huv = s0 + ds * hit; float hd = TEXL(G.tex_depth, SMP_POINT, huv, 0.0).r; vec3 hw = WORLD_FROM_DEPTH(huv, hd); float away = distance(hw, w); vec4 old = G.prev_vp_nj * vec4(hw, 1.0); vec2 ouv = old.xy / old.w * 0.5 + 0.5 ; vec2 mv = FETCH(G.tex_velocity, ivec2(huv * G.res)).rg; if (hd > 0.0) ouv = huv - mv;
+    float cone = rough * rough * 1.1 * away / max(away + z, 0.1), lod = clamp(log2(max(cone * p.size.y * 0.9, 1.0)), 0.0, p.p0 - 1.0); vec3 col = TEXL(p.src, SMP_CLAMP, ouv, lod).rgb; vec2 e = smoothstep(vec2(0.0), vec2(0.08), ouv) * smoothstep(vec2(0.0), vec2(0.08), 1.0 - ouv);
+    float facing = sat(1.0 - dot(unpack_normal(FETCH(G.tex_nr, ivec2(huv * G.res))), r) * 4.0), a_ = e.x * e.y * smoothstep(0.62, 0.42, rough) * (hd > 0.0 ? mix(0.35, 1.0, facing) : 1.0) * smoothstep(len, len * 0.8, away); imageStore(i2d[p.dst], c, vec4(min(col, vec3(200.0)), 0.0)); imageStore(i2d[p.dst2], c, vec4(a_, sqrt(sat((hd > 0.0 ? away : REFL_RANGE) / REFL_RANGE)), 0.0, 0.0));
+}

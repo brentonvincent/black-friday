@@ -1,0 +1,48 @@
+# The basics: walking, sprinting, shooting, reloading, a first kill.
+load test 1
+assert phase == Lobby
+assert players == 1
+start
+assert phase == Prep
+assert weapon2 == stocking_stuffer
+assert ammo == 15
+teleport 0 0 6 0 0
+move 0 1 0.6
+assert z < 5
+assert z > 2
+hold sprint
+move 0 -1 0.1
+release all
+press fire
+wait 0.2
+assert ammo == 14
+assert seen.PlayerShot == 1
+press reload
+wait 2.5
+assert ammo == 15
+hold aim
+wait 0.6
+assert ads > 0.95
+release aim
+wait 0.6
+assert ads < 0.05
+press crouch
+wait 0.5
+assert stance == Crouch
+press crouch
+wait 0.5
+assert stance == Stand
+press jump
+wait 0.15
+assert grounded == 0
+wait 1
+assert grounded == 1
+press light
+print flashlight light
+god
+spawn assault 1 ahead 6
+assert enemies == 1
+bot hold
+wait until enemies == 0 20
+assert kills == 1
+assert money > 500

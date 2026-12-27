@@ -1,0 +1,59 @@
+# Name and password typed in another way, a match, Alex leaves and comes back with money and gun, both die, a second match in the same room.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "sams STORE" "Mop Bucket 27"
+Sam:  assert room == "Sam's store"
+wait until players == 2 30
+Sam:  assert player1.name == Alex
+Alex: assert player0.name == Sam
+Alex: assert me == 1
+Sam:  wait 1
+Sam:  start
+wait until phase == Prep 20
+Sam:  player 1 money 3000
+Sam:  player 1 give assembly_required reddot
+Alex: wait until money == 3000 15
+Alex: wait until weapon == assembly_required 15
+Sam:  wait until player1.weapon == assembly_required 15
+Sam:  player 1 teleport electronics 1.2
+Sam:  teleport hero
+meet standing
+Alex: assert zone == Electronics
+Sam:  assert player1.zone == Electronics
+meet same_direction
+Sam:  print player1.yaw player1.pitch
+Alex: print yaw pitch
+
+Alex: press light
+Sam:  wait until player1.flashlight == 1 15
+meet before_leaving
+Alex: leave
+Alex: assert mode == none
+Sam:  wait until players == 1 15
+Sam:  assert news has "left the game"
+meet left
+Alex: join "Sam's store" "mop-bucket-27"
+Alex: assert phase == Prep
+Alex: assert money == 3000
+Alex: assert weapon == assembly_required
+wait until players == 2 20
+meet back                         # on a slow line the host could kill him before he has seen anything
+Sam:  assert player1.money == 3000
+
+Sam:  wave 1                      # in a break they would simply get up again
+wait until phase == Fight 20
+Sam:  player 1 kill me
+Sam:  wait 1
+Sam:  kill me
+wait until over == 1 60              # nobody gets two kills from the floor, so time runs out
+assert phase == Defeat
+meet lost
+Sam:  wait .5
+Sam:  start
+wait until phase == Prep 15
+wait 1
+meet again
+assert money == 500
+assert wave == 1
+assert weapon == stocking_stuffer
+assert stance == Stand

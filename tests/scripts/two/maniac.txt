@@ -1,0 +1,56 @@
+# For two: the Maniac runs at the guest, who sees his lamp and the cord in his hand. Then the host allows more of everything, and the guest's call-ins, bag and counter keep to it
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 90
+Sam:  set most_drones 2
+Sam:  set most_dogs 3
+Sam:  set most_grenades 6
+Sam:  set most_turrets 1
+Sam:  start
+wait until phase == Prep 20
+Sam:  wave 13 prep
+Sam:  player 1 teleport 20.4 0 24.5 0
+Sam:  teleport 12.0 0 27.0 0 0
+Sam:  player 1 give plates 2
+wait 1
+meet there
+Sam:  spawn maniac 1 at 20.2 0 10.0
+wait .5
+Alex: look maniac
+wait .15
+shot 01_comes together
+wait until pulls == 1 6
+Alex: look maniac
+shot 02_pulls
+wait until maniacs == 0 3
+wait .4
+Alex: assert stance == Stand
+Alex: assert plates < 2
+Sam:  assert health == 100
+meet blown_up
+Sam:  god all
+Sam:  player 1 give drone
+Alex: wait until callin1 != None 5
+Alex: press callin_q
+Alex: wait until drones == 1 10
+meet first
+Sam:  player 1 give drone
+Alex: wait until callin1 != None 5
+Alex: press callin_q
+Alex: wait until drones == 2 10
+meet second
+Sam:  player 1 give drone
+Alex: wait until callin1 != None 5
+Alex: press callin_q
+wait 1.2
+Alex: assert drones == 2
+Alex: assert callin1 != None
+Sam:  player 1 give frag 5
+wait .6
+Alex: assert frags == 5
+Alex: teleport gun_laptop 1.1
+wait .8
+Alex: press use
+wait .9
+shot 03_counter together

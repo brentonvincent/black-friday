@@ -1,0 +1,47 @@
+#version 460
+// What a flashlight lights up lights up the rest: the bright patch on a shelf throws a soft glow on the floor before it, the ceiling and your own arms. For every torch with a shadow map this pass looks at 256 places in the beam and
+// sums them up as two soft lamps, one for the near places and one for the far ones (a beam often hits a shelf and passes over it): middle of the patch, its size, where it faces, and how much light it throws back, in its own color.
+// shade() adds them with torch_bounce() (lighting.glsl). Needs no rays: the shadow map knows how far the beam goes.
+// Tables: G.bounce, two entries per shadow map. u0 .. u3 = number of the lamp in G.lights for each of them. src = last frame's blurred picture (0 = none).
+#include "common.glsl"
+#define dFdx(v) ((v) * 0.0)             // see rt_reflect.comp
+#define dFdy(v) ((v) * 0.0)
+#include "material.glsl"
+#include "lighting.glsl"
+layout(local_size_x = 64) in;
+layout(buffer_reference, scalar, buffer_reference_align = 4) buffer RwBounceBuf { GpuBounce v[]; };
+PUSH(PushImage)
+shared vec2 s_far[64];                                      // sum of log2(distance), and how many
+shared vec4 s_flux[128], s_pos[128], s_n[128];              // near and far. flux; position and its square, weighted with the flux; normal
+float beam_end(uint k, vec3 o, vec3 d) {                    // how far the beam goes in this direction, 0 = nothing there
+    vec4 h = G.shadow_vp[k] * vec4(o + d, 1.0); if (h.w <= 0.0) return 0.0; float z = textureLod(sampler2DArray(t2da[G.tex_shadow], smp[SMP_POINT]), vec3(h.xy / h.w * 0.5 + 0.5, k), 0.0).r; return z > 1e-5 ? 0.06 / (z * h.w) : 0.0;      // 0.06: near plane of the shadow maps (scene.cpp)
+}
+void main() {
+    uint k = gl_WorkGroupID.x, i = gl_LocalInvocationIndex; GpuLight L = G.lights.v[uvec4(p.u0, p.u1, p.u2, p.u3)[k]];
+    vec3 a = normalize(abs(L.dir.y) < 0.9 ? cross(vec3(0, 1, 0), L.dir) : vec3(1, 0, 0)), b = cross(L.dir, a), way[4]; float t[4], turn = hash_f(uvec2(k), G.frame) * 6.2832, part = 2.0 * PI * (1.0 - L.cos_outer) / 256.0; vec2 far = vec2(0.0);
+    for (uint j = 0u; j < 4u; j++) {
+        float m = float(i * 4u + j), c = 1.0 - (1.0 - L.cos_outer) * (m + 0.5) / 256.0, sn = sqrt(max(1.0 - c * c, 0.0)), ph = m * 2.399963 + turn; way[j] = L.dir * c + (a * cos(ph) + b * sin(ph)) * sn; t[j] = beam_end(k, L.pos, way[j]);
+        if (t[j] >= 0.25) far += vec2(log2(t[j]), 1.0);      // things right in front of the lamp do not count
+    }
+    s_far[i] = far; barrier(); far = vec2(0.0); for (int j = 0; j < 64; j++) far += s_far[j]; float split = exp2(far.x / max(far.y, 1.0));
+    vec4 flux[2] = vec4[2](vec4(0.0), vec4(0.0)), pos[2] = flux, nor[2] = flux; vec3 org[2] = vec3[2](G.bounce.v[k * 2u].pos, G.bounce.v[k * 2u + 1u].pos);
+    for (uint j = 0u; j < 4u; j++) {
+        if (t[j] < 0.25) continue;
+        vec3 d = way[j], w = L.pos + d * t[j], n = -d; LightHit hit; if (!light_hit(L, w - d * 0.01, -d, 1.0, hit)) continue;
+        vec3 mat = vec3(0.35); vec4 q = G.vp * vec4(w, 1.0);        // color of the lit thing: from the picture, if it is in there
+        if (p.src != 0u && q.w > 0.3) { vec2 uv = q.xy / q.w * 0.5 + 0.5; if (all(greaterThan(uv, vec2(0.01))) && all(lessThan(uv, vec2(0.99)))) {
+            ivec2 px = ivec2(uv * G.res); float gd = FETCH(G.tex_depth, px).r; if (!depth_is_vm(gd) && abs(LINEAR_Z(gd) - q.w) < 0.05 + 0.02 * q.w) { n = unpack_normal(FETCH(G.tex_nr, px)); vec3 see = TEXL(p.src, SMP_CLAMP, uv - FETCH(G.tex_velocity, px).rg, 1.0).rgb * PI, e = hit.e * sat(dot(n, -d)) + max(probe_irradiance(probe_at(w + n * 0.25), n), vec3(0.0)) * store_light(w) + 1e-3; mat = clamp(see / e, vec3(0.03), vec3(0.75)); } } }
+        uint s = t[j] < split ? 0u : 1u; vec3 f = mat * hit.e * (t[j] * t[j] * part); float l = lum(f); vec3 r = w - org[s]; flux[s] += vec4(f, l); pos[s] += vec4(r, dot(r, r)) * l; nor[s].xyz += n * l;
+    }
+    for (uint s = 0u; s < 2u; s++) { s_flux[i + s * 64u] = flux[s]; s_pos[i + s * 64u] = pos[s]; s_n[i + s * 64u] = nor[s]; }
+    barrier(); if (i != 0u) return;
+    for (uint s = 0u; s < 2u; s++) {
+        vec4 f = vec4(0.0), q = f, m = f; for (uint j = s * 64u; j < s * 64u + 64u; j++) { f += s_flux[j]; q += s_pos[j]; m += s_n[j]; }
+        GpuBounce old = G.bounce.v[k * 2u + s], o; o.torch = L.pos; o.flux = f.rgb; o.n = vec3(0.0); o.pos = L.pos + L.dir; o.spread = 1.0; if (f.a > 1e-6) { q /= f.a; o.pos = org[s] + q.xyz; o.spread = max(q.w - dot(q.xyz, q.xyz), 0.02); o.n = m.xyz / f.a; }
+        if (old.ok > 0.5) old.n *= sqrt(old.even);
+        float keep = old.ok > 0.5 && distance(old.torch, L.pos) < 1.5 ? exp(-G.dt * 14.0) : 0.0; if (lum(old.flux) < 1e-6 || f.a < 1e-6) { o.pos = f.a < 1e-6 ? old.pos : o.pos; o.spread = f.a < 1e-6 ? old.spread : o.spread; } else { o.pos = mix(o.pos, old.pos, keep); o.spread = mix(o.spread, old.spread, keep); }      // follows the beam within a tenth of a second
+        o.flux = mix(o.flux, old.flux, keep); o.n = mix(o.n, old.n, keep); o.even = min(dot(o.n, o.n), 1.0); o.n = o.even > 1e-6 ? normalize(o.n) : vec3(0.0, 1.0, 0.0); o.ok = 1.0; o.fresh = keep > 0.0 ? max(old.fresh - 1.0, 0.0) : 4.0;
+        for (int j = 0; j < 4; j++) { float c = 1.0 - (1.0 - L.cos_outer) * 0.3, ph = float(j) * PI * 0.5 + 0.8; vec3 d = L.dir * c + (a * cos(ph) + b * sin(ph)) * sqrt(max(1.0 - c * c, 0.0)); float end = beam_end(k, L.pos, d); end = end > 0.0 ? min(end, 34.0) : 34.0; o.look[j] = L.pos + d * max(end - 0.4, end * 0.6); }      // a little closer to the torch, so that they lie in the open
+        if (any(isnan(o.pos)) || any(isnan(o.flux)) || any(isnan(o.n)) || isnan(o.spread)) { o.flux = vec3(0.0); o.pos = L.pos; o.n = vec3(0.0, 1.0, 0.0); o.even = 0.0; o.spread = 1.0; } RwBounceBuf(G.bounce).v[k * 2u + s] = o;
+    }
+}

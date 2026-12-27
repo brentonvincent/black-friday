@@ -1,0 +1,30 @@
+# The host has the older version. Alex reads what to do, opens a room himself, and Sam gets the newer one there.
+# Played by tools/test_update.py, which makes the game folders of both versions.
+folders: Sam 1.2, Alex 1.3
+after: Sam 1.3, Alex 1.3
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait 3.5
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until net_state == failed 20
+Alex: assert update == none
+Alex: print error
+Sam:  wait 1
+meet read 0
+Sam:  leave
+Alex: host "Night shift" "paper lamp 42"
+Alex: wait 3.5
+meet other 0
+Sam:  join "Night shift" "paper lamp 42" wait 0
+Sam:  wait until update == offer 30
+Sam:  update yes
+Sam:  wait until update == ready 400
+Sam:  update restart
+Sam:  load store 7
+Sam:  assert version == 1.3
+Sam:  update back
+Sam:  wait until here == 1 30
+meet in 0
+wait 3
+assert players == 2

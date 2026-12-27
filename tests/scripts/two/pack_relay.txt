@@ -1,0 +1,20 @@
+# Two difficult routers: the room itself works over a relay, but a whole map would take hours that way. Alex reads that, nothing travels, and his place in the room is free again.
+# Played by tools/test_maps.py, which makes the finished games: Sam has the map, Alex has not.
+options: --homes difficult,difficult
+folders: Sam whole, Alex bare
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  set map carrier
+Sam:  wait 3
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until map_step == failed 160
+Alex: print update_title
+Alex: assert update_title has "let no direct line through, and a relay is too slow for a whole map"
+Alex: assert map_got == 0
+Alex: assert map == store
+Alex: update no
+Alex: wait until mode == none 10
+meet gone 0
+Sam:  wait until coming == none 40
+Sam:  assert players == 1

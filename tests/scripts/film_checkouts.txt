@@ -1,0 +1,21 @@
+# A fight at the checkouts, seen from the side, 6 seconds: tools/film.sh tests/scripts/film_checkouts.txt shots/film_checkouts.mp4
+load store 3
+set preset high
+set size 1280x720
+start
+god ammo
+set hud off
+wave 4 prep
+wait .5
+give assembly_required reddot grip
+teleport 19.5 0 18.5 90 0
+wait .5
+spawn assault 2 at 10.2 0 19
+spawn looter 2 at 11.2 0 18
+spawn specialist 1 at 9.4 0 17.6
+cam 12.2 1.15 22.6 24 -5 58
+wait .4
+bot hold
+film FILM 30
+wait 6
+film off

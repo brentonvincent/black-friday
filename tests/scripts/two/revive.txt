@@ -1,0 +1,30 @@
+# One player is down, the other one helps him up.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 90
+Sam:  start
+wait until phase == Prep 20
+Sam:  wave 3 prep
+Sam:  give assembly_required reddot
+Sam:  player 1 give doorbuster
+Sam:  teleport -21.25 0 20.2 90 0
+Sam:  player 1 teleport -23.2 0 20.3 -90
+wait 1
+Sam:  player 1 kill me
+wait until player1.stance == Downed 15
+wait 1
+Sam:  look at -23.2 .35 20.3
+Alex: look at -21.25 1.3 20.2
+shot down together
+Sam:  hold use
+Alex: look at -22.6 .92 20.27       # up, into the face of whoever kneels in front of him
+shot revive together .8
+wait until player1.stance == Stand 15
+Sam:  release all
+wait .5
+Alex: look at -21.25 1.45 20.2
+Sam:  look at -23.2 1.35 20.3
+shot up_again together .3
+Sam:  assert revives == 1
+assert player1.health > 0

@@ -1,0 +1,37 @@
+# Alex is not helped in time: he watches Sam until the wave is over, then he is back. Both look at the score.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 90
+Sam:  start
+wait until phase != Lobby 20
+Sam:  give assembly_required reddot
+Sam:  wave 1
+wait until phase == Fight 15
+Sam:  god
+Sam:  teleport -21 0 20.4 90 0
+Sam:  player 1 teleport -25.2 0 20.0 -90
+wait .5
+Sam:  player 1 kill me
+wait until player1.stance == Downed 15
+wait 1
+hold scoreboard
+wait .4
+shot 1_score
+release scoreboard
+Sam:  player 1 kill me
+wait until player1.stance == Dead 15
+wait 3
+shot 2_out
+assert over == 0
+Sam:  look -90 0
+Sam:  move 0 1
+shot 3_watching together .8
+Sam:  move 0 0
+# only a wave that is really won brings the fallen back
+Sam:  kill all
+wait until wave == 2 60
+wait until player1.stance == Stand 15
+wait 1
+shot 4_back
+assert player1.health == 100

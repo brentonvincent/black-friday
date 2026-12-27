@@ -1,0 +1,85 @@
+# Sam opens a room and Alex joins it, only through the screens and the way people do it: Alex is too early, Sam starts, Alex leaves and is back with one key, Sam removes him.
+load store 7
+menu main
+wait .5
+Alex: click 900 936
+Alex: wait .4
+Alex: assert screen == join
+Alex: text sams store
+Alex: press Return
+Alex: text MOP BUCKET 27
+Alex: press Return
+Alex: wait .3
+Alex: shot 1_joining
+Alex: wait until error != none 60
+Alex: wait .4
+Alex: shot 2_too_early
+Alex: assert screen == join
+meet too_early
+Sam:  click 656 936
+Sam:  wait .4
+Sam:  assert screen == host
+Sam:  shot 3_host
+Sam:  text Black Friday room: Sam's store, password: mop-bucket-27
+Sam:  wait .2
+Sam:  click 960 781
+Sam:  wait .5
+Sam:  assert screen == lobby
+Sam:  assert room == "Sam's store"
+Sam:  wait 2
+meet open
+Alex: press Return
+wait until players == 2 30
+Alex: wait .3
+Alex: assert screen == lobby
+wait 1
+meet lobby
+Sam:  shot 4_lobby
+Alex: shot 4_lobby
+meet lobby_seen
+Sam:  click 1588 829
+wait until phase == Prep 20
+wait 1.5
+assert screen == none
+press Escape
+wait .5
+assert screen == pause
+Sam:  shot 5_pause
+Alex: shot 5_pause
+Sam:  press Escape
+meet pause
+Alex: click 300 471
+Alex: wait .3
+Alex: shot 6_leave
+Alex: press Left
+Alex: press Return
+Alex: wait 1
+Alex: assert screen == main
+Alex: assert mode == none
+Sam:  wait until players == 1 10
+meet left
+Alex: click 900 936
+Alex: wait .4
+Alex: shot 7_recent
+Alex: press Return
+Alex: wait until players == 2 30
+Alex: wait .5
+Alex: assert screen == none
+Alex: assert phase == Prep
+Sam:  wait until players == 2 10
+meet back
+Sam:  press Escape
+Sam:  wait .5
+Sam:  click 1424 390
+Sam:  wait .4
+Sam:  shot 8_remove
+Sam:  press Left
+Sam:  press Return
+Alex: wait until mode == none 10
+Alex: wait .5
+Alex: assert screen == join
+Alex: shot 9_removed
+Alex: press Return
+Alex: wait .3
+Alex: assert error == none
+Sam:  wait until players == 1 5

@@ -1,0 +1,29 @@
+# Sam removes Alex. Alex reads it, cannot come back into this room, but into the next one.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 30
+Sam:  wait .5
+Sam:  start
+wait until phase == Prep 20
+wait 1
+meet playing
+Sam:  wait .5
+Sam:  kick 1
+Sam:  wait until players == 1 15
+Sam:  print news
+Alex: wait until mode == none 15
+Alex: assert error has "removed you"
+Alex: assert screen == join
+Alex: assert no_retry == 1
+meet out
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until mode == none 60
+Alex: print error no_retry
+Sam:  assert players == 1
+meet kept_out
+Sam:  leave
+Sam:  host "Sam's store" "mop-bucket-27"
+meet new_room
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 30

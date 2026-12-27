@@ -1,0 +1,36 @@
+# Somebody who says no: "Not now" and "Cancel" change nothing, and the question comes back every time, also from the list and by address. In the end the answer is yes.
+# Played by tools/test_update.py, which makes the game folders of both versions.
+after: Alex 1.3
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait 3.5
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until update == offer 30
+Alex: update no
+Alex: assert update == none
+Alex: assert mode == none
+Alex: wait 1
+Alex: join listed "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until update == offer 30
+Alex: update yes
+Alex: wait until update_got > 3000000 20
+Alex: update no
+Alex: assert update == none
+Alex: wait 2
+Sam:  wait 4
+Sam:  assert players == 1
+Alex: assert version == 1.2
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until update == offer 30
+Alex: wait 12
+Alex: update yes
+Alex: wait until update == ready 400
+Alex: update restart
+Alex: load store 7
+Alex: assert version == 1.3
+Alex: update back
+Alex: wait until here == 1 30
+meet in 0
+wait 3
+assert players == 2

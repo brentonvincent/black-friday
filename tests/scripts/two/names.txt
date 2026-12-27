@@ -1,0 +1,71 @@
+# The first evening of two people whose games know no names yet. They are asked for them, Alex forgets the password at first, and both change their names in the lobby. The other one always reads the new name.
+options: --fresh --homes normal,normal
+load store 7
+menu main
+wait .5
+Sam:  click 656 936
+Sam:  wait .4
+Sam:  assert screen == host
+Sam:  shot 1_host
+Sam:  text Sam
+Sam:  press Return
+Sam:  press Return
+Sam:  wait 1
+Sam:  assert screen == lobby
+Sam:  assert name == Sam
+Sam:  assert room == "Sam's store"
+Sam:  print room password
+Alex: click 900 936
+Alex: wait 3
+Alex: assert screen == join
+Alex: shot 1_join
+Alex: text Alex
+Alex: press Return
+Alex: text sams store
+Alex: click 1669 864
+Alex: wait .3
+Alex: shot 2_no_password
+Alex: assert mode == none
+Alex: assert screen == join
+Alex: text {password}
+Alex: press Return
+wait until players == 2 30
+wait 1
+Sam:  assert player1.name == Alex
+Alex: assert name == Alex
+Alex: assert player0.name == Sam
+Alex: assert room == "Sam's store"
+meet in_the_lobby
+shot 3_lobby
+Alex: click 313 1018
+Alex: wait .4
+Alex: assert screen == settings
+Alex: click 658 176
+Alex: wait .3
+Alex: click 955 304
+Alex: wait .2
+Alex: text ander
+Alex: shot 4_settings
+Alex: press Return
+Alex: press Escape
+Alex: wait .3
+Alex: assert screen == lobby
+Sam:  wait until player1.name == Alexander 10
+meet the_guest_has_a_new_name
+Sam:  click 367 1018
+Sam:  wait .4
+Sam:  assert screen == settings
+Sam:  click 658 176
+Sam:  wait .3
+Sam:  click 955 304
+Sam:  wait .2
+Sam:  text my
+Sam:  press Return
+Sam:  press Escape
+Alex: wait until player0.name == Sammy 10
+wait 1
+assert screen == lobby
+assert player0.name == Sammy
+assert player1.name == Alexander
+Sam:  assert room == "Sam's store"        # a friend has been in it: his game finds it again under this name
+shot 5_new_names

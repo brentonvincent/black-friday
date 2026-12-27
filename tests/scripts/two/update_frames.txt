@@ -1,0 +1,45 @@
+# Does the picture of the host stutter while the new version goes out? Sam draws every frame and measures: standing in the store, before and while Alex gets it, then in a fight, before and while Lee gets it.
+# Needs finished games with all their data, and the graphics card for itself: tools/gpu.sh alone env BF_GPU_SLOT=1 tools/test_update.py build/<role> update_frames --old 1.2 --new dist/BlackFriday --log
+options: --rate 100 --delay 5 --limit 300
+folders: Sam 1.3, Alex 1.2, Lee 1.2
+after: Alex 1.3, Lee 1.3
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait 3.5
+Sam:  start
+Sam:  wait until phase == Prep 20
+Sam:  god all
+Sam:  measure 4
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until update == offer 30
+meet standing 0
+Sam:  measure 6
+meet alex 0
+Alex: update yes
+Sam:  measure 6
+Sam:  shot on_its_way
+Sam:  assert giving != none
+Sam:  print giving
+Alex: wait until update == ready 400
+Alex: update restart
+Alex: load store 7
+Alex: wait 3
+meet alex_has_it 0
+Sam:  wave 5
+Sam:  wait until phase == Fight 90
+Sam:  bot fight
+Sam:  wait 8
+Lee:  join "Sam's store" "mop-bucket-27" wait 0
+Lee:  wait until update == offer 30
+meet fighting 0
+Sam:  measure 8
+meet lee 0
+Lee:  update yes
+Sam:  measure 8
+Sam:  shot in_a_fight
+Sam:  assert giving != none
+Sam:  print giving alive
+Lee:  wait until update == ready 400
+Lee:  update restart
+Lee:  load store 7
+Lee:  wait 3

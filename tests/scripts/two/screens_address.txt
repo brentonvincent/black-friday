@@ -1,0 +1,29 @@
+# Two PCs in one home with a real router. Alex types the address of Sam's PC, the game asks for the password, and he is in. The room then shows its real name.
+options: --homes normal,same
+load store 7
+menu main
+wait .5
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait 4
+meet open
+Alex: click 900 936
+Alex: wait .4
+Alex: text 192.168.1.20
+Alex: press Return
+Alex: wait 3
+Alex: shot 1_asked
+Alex: text mop bucket 72
+Alex: press Return
+Alex: wait until mode == none 30
+Alex: wait .3
+Alex: shot 2_wrong
+Alex: press Backspace
+Alex: press Backspace
+Alex: text 27
+Alex: press Return
+wait until players == 2 30
+Alex: wait .5
+Alex: assert screen == lobby
+Alex: assert room == "Sam's store"
+Alex: assert password == mop-bucket-27
+Alex: shot 3_in

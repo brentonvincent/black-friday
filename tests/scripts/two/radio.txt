@@ -1,0 +1,145 @@
+# The walkie-talkie between two players: nobody's microphone is open before he presses the key himself, and never while he is alone; hold to talk, both at once, a tap for the open line, mute, settings changed in the middle, no microphone, leave and come back.
+load test 3
+Sam:  host "Radio test" "mop-bucket-27"
+Sam:  set pretend talker 0
+Alex: set pretend talker 1
+# alone in his room Sam presses the key: nothing is opened
+Sam:  hold radio
+Sam:  wait 1
+Sam:  assert talk_here == 0
+Sam:  assert mic_opened == 0
+Sam:  release radio
+meet open 0
+Alex: join "Radio test" "mop-bucket-27"
+wait until players == 2 30
+wait 1
+assert talk_here == 1
+assert mic_opened == 0
+meet ready
+
+# Sam holds the key: Alex hears Sam, at Sam's pitch, and his own microphone stays closed
+Sam:  hold radio
+Sam:  wait 5
+Sam:  assert talk_mine == 1
+Sam:  assert talk_open == 0
+Sam:  assert mic_opened == 1
+Sam:  assert heard_1 == 0
+Alex: wait 4.8
+Alex: assert mic_opened == 0
+Alex: assert heard_now_0 == 1
+Alex: assert heard_0 > 3
+Alex: assert heard_pitch_0 > 88
+Alex: assert heard_pitch_0 < 122
+Alex: print heard_0 heard_delay_0 heard_loud_0 heard_wait_0 heard_lost_0 heard_sentences_0
+Alex: assert heard_delay_0 < 220
+Alex: assert heard_loud_0 > -32
+meet first 0
+Sam:  release radio
+wait 1
+Sam:  assert talk_mine == 0
+Alex: assert heard_now_0 == 0
+meet both
+
+# both at once
+hold radio
+wait 5
+assert talk_mine == 1
+assert talk_who == 3
+Sam:  assert heard_1 > 3
+Sam:  assert heard_pitch_1 > 118
+Sam:  assert heard_pitch_1 < 160
+Alex: assert heard_0 > 7
+Alex: assert heard_pitch_0 < 122
+meet second 0
+release radio
+wait 1
+assert talk_who == 0
+meet tapped
+
+# a short tap: Alex's line stays open, only his words go out; another tap closes it. Sam gets every sentence
+Alex: press radio
+Alex: wait 6
+Alex: assert talk_open == 1
+Alex: assert mic_opened == 1
+Sam:  wait 6
+Sam:  print heard_1 heard_sentences_1 heard_delay_1
+Sam:  assert heard_1 > 6
+meet third 0
+Alex: press radio
+wait 1
+Alex: assert talk_open == 0
+Sam:  assert heard_now_1 == 0
+meet muted
+
+# Sam does not want to hear Alex; then he does again, in the middle of what Alex says
+Sam:  set mute 1
+Alex: hold radio
+Sam:  wait 3
+Sam:  assert heard_now_1 == 0
+Sam:  assert talk_muted == 2
+Sam:  set unmute 1
+Sam:  wait 1.5
+Sam:  assert heard_now_1 == 1
+# he turns it down, and then he switches the walkie-talkie off: his own microphone closes and nobody is heard
+Sam:  hold radio
+Sam:  wait .5
+Sam:  assert mic_open == 1
+Sam:  set radio_volume .2
+Sam:  wait 4
+Sam:  print heard_loud_1
+Sam:  assert heard_loud_1 < -36
+Sam:  set radio off
+Sam:  wait 1
+Sam:  assert mic_open == 0
+Sam:  assert talk_mine == 0
+Sam:  assert heard_now_1 == 0
+Sam:  set radio on
+Sam:  set radio_volume 1
+Sam:  wait 1
+# it is on again and his key is still down, but he has not pressed it again: closed
+Sam:  assert mic_open == 0
+Sam:  assert heard_now_1 == 1
+Sam:  release radio
+meet off 0
+Alex: release radio
+wait 1
+
+# another microphone in the middle, one that is not there: a sentence says so, and nothing breaks. Then a good one again
+Alex: set pretend none
+Alex: hold radio
+Alex: wait 1
+Alex: assert talk_trouble has "No microphone"
+Alex: assert talk_mine == 0
+Alex: set pretend talker 1
+Alex: release radio
+Alex: hold radio
+Alex: wait 1.5
+Alex: assert talk_trouble == none
+Alex: assert talk_mine == 1
+meet good_again 0
+
+# Alex leaves while his line is open: both microphones close by themselves. He comes back: they stay closed until somebody presses the key
+Sam:  press radio
+Sam:  wait .5
+Sam:  assert mic_open == 1
+Alex: wait .5
+meet leaving 0
+Alex: leave
+Alex: wait .5
+Alex: assert mic_open == 0
+Sam:  wait until players == 1 30
+Sam:  wait .5
+Sam:  assert mic_open == 0
+Sam:  assert talk_open == 0
+meet gone 0
+Alex: release radio
+Alex: join "Radio test" "mop-bucket-27"
+wait until players == 2 30
+wait 1
+assert mic_open == 0
+meet back 0
+Alex: hold radio
+Alex: wait 3
+Sam:  wait 2.8
+Sam:  assert heard_now_1 == 1
+Sam:  assert mic_open == 0

@@ -1,0 +1,90 @@
+# Both climb: up, hanging still, over the edge, down from above, sliding, letting go, two on one ladder. Each sees the other one where he is, and nobody jumps back.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 90
+Sam:  start
+wait until phase == Prep 20
+Sam:  god all
+Sam:  wave 3 prep
+Sam:  teleport 24 0 1.5 60 0
+Sam:  player 1 teleport 21.8 0 -.8 90
+meet foot 1
+wait .5
+Alex: look 90 10
+Alex: hold forward
+Alex: wait until stance == Climb 3
+Alex: wait until y > 1.2 2
+Alex: release forward
+meet hangs .5
+Sam:  assert player1.stance == Climb
+Sam:  assert player1.y > 1
+wait .5
+Alex: hold forward
+Alex: wait until y > 3.15 4
+Alex: release forward
+meet above .6
+Sam:  assert player1.y > 3.1
+Sam:  assert player1.stance == Stand
+wait .5
+Alex: teleport 19.7 3.2 -.8 -90 0
+wait .5
+Alex: hold forward
+Alex: wait until stance == Climb 3
+Alex: release forward
+meet over_the_edge .7
+Sam:  assert player1.stance == Climb
+wait .5
+Alex: hold crouch
+Alex: wait until y < .05 3
+Alex: release crouch
+meet slid .6
+Sam:  assert player1.y < .1
+wait .5
+Alex: teleport 24 0 -3 160 0
+Sam:  teleport 21.8 0 -.8 90 0
+meet changed 1
+wait .5
+Sam:  look 90 10
+Sam:  hold forward
+Sam:  wait until y > 1.6 4
+Sam:  release forward
+meet sam_hangs .5
+Alex: assert player0.stance == Climb
+wait .5
+Alex: teleport 21.8 0 -.8 90 0
+Alex: look 90 10
+Alex: hold forward
+Alex: wait until stance == Climb 3
+Alex: wait .8
+meet two_on_it .5
+Alex: assert y < .2
+wait .5
+Sam:  hold forward
+Alex: wait until y > 1.2 4
+Sam:  wait until y > 3.15 4
+Sam:  wait .3
+Sam:  release forward
+Alex: wait until y > 3.15 4
+Alex: wait .3
+Alex: release forward
+wait .3
+Alex: release all
+Sam:  release all
+Sam:  teleport 19.6 3.2 2 180 0
+Alex: teleport 19.6 3.2 -4 0 0
+meet both_above 1
+assert player0.y > 3.1
+assert player1.y > 3.1
+wait .5
+Sam:  player 1 teleport 21.8 0 -.8 90
+wait .8
+Alex: look 90 10
+Alex: hold forward
+Alex: wait until y > 1.4 4
+Alex: release forward
+Alex: press jump
+meet let_go 1
+Sam:  assert player1.stance == Stand
+Sam:  assert player1.y < .1
+wait 1

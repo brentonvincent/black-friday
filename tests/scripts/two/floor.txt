@@ -1,0 +1,53 @@
+# Alex leaves the game while Sam is helping him up. Coming back is no way to get up: he watches until the wave is won. Then he leaves with a cart in his hands.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 90
+Sam:  start
+wait until phase != Lobby 20
+Sam:  player 1 give doorbuster
+Sam:  player 1 money 2222
+Sam:  wave 1
+Sam:  god
+Sam:  teleport -21.25 0 20.2 90 0
+Sam:  player 1 teleport -23.2 0 20.3 -90
+meet in_the_aisle .5
+Sam:  player 1 kill me
+wait until player1.stance == Downed 15
+Sam:  look at -23.2 .35 20.3
+Sam:  hold use
+wait until player0.reviving == 1 15
+wait .5
+Alex: leave
+Sam:  wait until players == 1 15
+Sam:  wait .3
+Sam:  assert reviving == -1
+Sam:  release all
+Sam:  assert over == 0
+Alex: join "Sam's store" "mop-bucket-27"
+wait until player1.stance == Dead 30
+assert player1.money == 2222
+assert over == 0
+meet he_is_out
+Sam:  wait .5
+Sam:  kill all
+wait until wave == 2 90
+wait until player1.stance == Stand 15
+assert player1.health == 100
+assert player1.weapon1 == doorbuster
+meet he_is_back
+Sam:  wait .5
+Sam:  player 1 teleport -17.9 0 11 90
+meet at_the_cart .4
+Alex: look at -19.4 .8 11
+Alex: hold use
+wait until player1.cart >= 0 15
+Alex: release all
+Alex: leave
+Sam:  wait until players == 1 15
+Sam:  wait 1
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 30
+assert player1.cart == -1
+assert player1.stance == Stand
+meet the_cart_is_free

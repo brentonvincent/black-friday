@@ -1,0 +1,48 @@
+# Every screen over its live scene: shots/menu_*.png
+load store 1
+start
+god
+wait 1
+menu pause
+wait 0.6
+shot menu_pause.png
+menu settings
+wait 0.6
+shot menu_settings.png
+menu none
+wave 4
+wait 3
+# alone and out of health: half a minute on the floor with a pistol, then the match is over
+god off
+kill me
+wait 4
+shot menu_down.png
+wait until phase == Defeat 60
+wait 4
+shot menu_gameover.png
+menu victory
+wait 2
+shot menu_victory.png
+menu title
+wait 2
+shot menu_title.png
+menu main
+wait 1.2
+shot menu_main.png
+# "Host Co-op" in the menu bar
+click 655 934
+wait 0.8
+shot menu_host.png
+menu main
+wait 0.5
+menu join
+wait 0.6
+text Night Shift
+wait 0.3
+shot menu_join.png
+menu weeklyad
+wait 0.6
+shot menu_weeklyad.png
+menu loading
+wait 2
+shot menu_loading.png

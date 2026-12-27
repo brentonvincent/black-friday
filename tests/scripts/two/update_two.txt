@@ -1,0 +1,42 @@
+# Two guests get it at the same time while Sam and Kim play, and then join that match. Kim must not feel any of it.
+# Played by tools/test_update.py, which makes the game folders of both versions.
+folders: Sam 1.3, Kim 1.3, Alex 1.2, Lee 1.2
+after: Alex 1.3, Lee 1.3
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait 3.5
+meet open 0
+Kim:  join "Sam's store" "mop-bucket-27"
+Kim:  wait 1
+meet kim 0
+Sam:  start
+Sam:  god all
+meet match 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Lee:  join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until update == offer 30
+Lee:  wait until update == offer 30
+Alex: update yes
+Lee:  update yes
+Sam:  wait until giving != none 10
+Sam:  print giving
+Alex: wait until update == ready 400
+Lee:  wait until update == ready 400
+Kim:  move 1 0 3
+Kim:  assert silent < 1
+Kim:  assert loss < 6
+Kim:  print ping
+Alex: update restart
+Lee:  update restart
+Alex: load store 7
+Lee:  load store 7
+Alex: update back
+Lee:  update back
+Alex: wait until here == 1 40
+Lee:  wait until here == 1 40
+Sam:  wait until players == 4 400
+Kim:  wait until players == 4 400
+meet in 0
+wait 3
+assert players == 4
+meet together 1

@@ -1,0 +1,25 @@
+# The line is dead for nine seconds in the middle of it, and once more later: it goes on where it was.
+# Played by tools/test_update.py, which makes the game folders of both versions.
+after: Alex 1.3
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait 3.5
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until update == offer 30
+Alex: update yes
+Alex: wait until update_got > 3000000 20
+Alex: cut 9
+Alex: wait until update_quiet == 1 15
+Alex: print update_line
+Alex: assert update == get
+Alex: wait until update_quiet == 0 30
+Alex: wait until update == ready 400
+Alex: update restart
+Alex: load store 7
+Alex: assert version == 1.3
+Alex: update back
+Alex: wait until here == 1 30
+meet in 0
+wait 3
+assert players == 2

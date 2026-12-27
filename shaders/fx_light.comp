@@ -1,0 +1,10 @@
+#version 460
+// Light at every lit particle, once per particle.
+#include "fx_light.glsl"
+PUSH(PushSpriteLight)
+layout(local_size_x = 64) in;
+void main() {
+    uint n = gl_GlobalInvocationID.x; if (n >= p.count) return;
+    GpuSprite s = p.sprites.v[n]; if ((s.flags & FX_LIT) == 0u) return;
+    AirLight a = light_in_air((s.flags & FX_LINE) != 0u ? s.pos + s.axis * 0.5 : s.pos); p.light.v[n] = GpuSpriteLight(pack_shared(a.around), pack_shared(a.main), packSnorm2x16(oct_encode(a.dir)));
+}

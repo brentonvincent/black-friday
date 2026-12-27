@@ -1,0 +1,21 @@
+# The host changes the map in the lobby and the guest comes along. Somebody who comes later lands on the right map, too. Then they play there, and after the end they go back to the store together.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+Sam:  wait until players == 2 30
+Sam:  set map carrier
+Sam:  assert screen == lobby
+Alex: wait until map == carrier 30
+Alex: wait until here == 1 30
+Alex: assert screen == lobby
+Sam:  wait until players == 2 30
+Alex: assert mode == guest
+meet moved
+Kim:  join "Sam's store" "mop-bucket-27"
+Kim:  assert map == carrier
+wait until players == 3 30
+meet all_three
+Sam:  start
+wait until phase == Prep 20
+wait 1
+meet on_the_carrier

@@ -1,0 +1,34 @@
+#version 460
+// How far the eyes are open. In a level the store's own light decides, not the picture: a dark department stays dark, and nothing pumps when a torch goes on, when somebody walks through its beam or when one looks from a white
+// wall at a dark shelf. The picture has a small say: a lit but dark corner is opened a little, and what is far brighter than the place should be (a fire, white paper right in front of the torch) closes the eyes.
+// Without a level only the picture counts. u0 = 1: jump straight to the target, u1 = 1: there is baked light.
+#include "common.glsl"
+#define dFdx(v) ((v) * 0.0)             // there are no neighbouring pixels here; material.glsl asks for them in a function that this shader does not use
+#define dFdy(v) ((v) * 0.0)
+#include "material.glsl"
+#include "lighting.glsl"
+layout(local_size_x = 8, local_size_y = 5) in;                // forty threads look at one part of the picture each, the first one adds up
+PUSH(PushImage)
+shared vec4 g_part[40];                                      // picture: sum of the logarithms, weight; store: the same
+// The light of the store that arrives at one of 8 x 5 places of the picture, from all sides. Torches, muzzle flashes and shining things are not in it.
+vec2 store_light_at(ivec2 c) {
+    vec2 uv = (vec2(c) + 0.5) / vec2(8.0, 5.0), q = uv * 2.0 - 1.0; float d = FETCH(G.tex_depth, ivec2(uv * G.res)).r; bool here = depth_is_vm(d) || d <= 0.0;       // sky, or the gun: the light where the eye is, with little weight
+    vec3 w = here ? G.cam : WORLD_FROM_DEPTH(uv, d), to = G.cam - w; w += to * min(0.35 / max(length(to), 1e-3), 0.9); Probe a = probe_at(w); float k = here ? 0.01 : exp(-dot(q, q) * 1.2);
+    float light = lum(vec3(a.r.x, a.g.x, a.b.x)) * store_light(w); if (sun_shines()) light += lum(G.sky.sun) * 0.25 * sun_quick(w);
+    return vec2(log2(max(light, 1e-4)) * k, k);
+}
+void main() {
+    ivec2 c = ivec2(gl_LocalInvocationID.xy), n = textureSize(t2d[p.src], 0); vec4 part = vec4(0.0);
+    for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) { vec2 uv = (vec2(c * 3 + ivec2(x, y)) + 0.5) / vec2(24.0, 15.0), q = uv * 2.0 - 1.0; float k = exp(-dot(q, q) * 1.2); part.xy += vec2(log2(max(lum(FETCH(p.src, ivec2(uv * vec2(n))).rgb), 1e-4)) * k, k); }
+    if (p.u1 != 0u) part.zw = store_light_at(c);
+    g_part[gl_LocalInvocationIndex] = part; barrier(); if (gl_LocalInvocationIndex != 0u) return;
+    for (int k = 1; k < 40; k++) part += g_part[k];
+    float avg = exp2(part.x / max(part.y, 1e-4)), seen = clamp(pow(p.p0 / max(avg, 1e-4), 0.55), 0.2, 16.0), want = clamp(seen, p.p1, p.p2), store = 0.0; ExposureBuf b = G.exposure;
+    if (p.u1 != 0u) {
+        store = exp2(part.z / part.w); want = clamp(1.82 * pow(0.24 / store, 0.33), 1.1, 3.25);                                     // lit store 1.8, blackout 3.2, front lot 1.7
+        float d = log2(seen / want), much = max(-d, 0.0);                                                                      // much: how many times the picture is twice as bright as the place should be
+        want *= exp2(d > 0.0 ? 0.65 * min(d, 0.8) * smoothstep(0.04, 0.15, store) : -min(0.2 * min(much, 0.7) + max(much - 0.7, 0.0) + 1.1 * max(much - 1.3, 0.0), 1.2 * much)); want = clamp(want, p.p1, p.p2);
+    }
+    float now = p.u0 != 0u || !(b.e.value > 0.0) ? want : exp2(mix(log2(b.e.value), log2(want), 1.0 - exp(-G.dt * (want < b.e.value ? 4.0 : 2.4) * (p.u1 != 0u ? 1.0 - 0.9 * sat(G.lightning * 3.0) : 1.0))));       // quick to protect from glare; settled after about a second; a flash of lightning is over before the eyes notice
+    b.e.value = now; b.e.target = want; b.e.avg_lum = avg; b.e.store = store;
+}

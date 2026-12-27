@@ -1,0 +1,77 @@
+# Everybody who moves: dogs, robot dogs, the drone, people, the dead, the revive. Pictures: shots/people_*.png
+load store 3
+start
+god
+set hud off
+wave 1 prep
+wait 1
+teleport 19.5 0 20.5 0 0
+# an attack dog comes running, then hangs on the player's leg, then falls
+spawn dog 1 at 19.5 0 9.5
+wait 0.75
+cam dog 2.4 0.75
+shot shots/people_dog_run.png
+wait 1.6
+cam dog 2.0 0.7
+shot shots/people_dog_bite.png
+kill
+wait 0.3
+cam dog 2.4 0.9
+shot shots/people_dog_falls.png
+wait 1.8
+shot shots/people_dog_dead.png
+wait 6
+# drone
+spawn drone 1 at 19 0 14
+wait 1.2
+cam drone 1.7 0.2
+shot shots/people_drone.png
+kill
+wait 1.6
+cam drone 1.5 0.9
+shot shots/people_drone_wreck.png
+wait 5
+# a man: alive, shot, on the floor
+spawn assault 1 at 19.5 0 14.5
+wait 0.8
+cam assault 2.6 1.5
+shot shots/people_assault.png
+kill
+wait 0.4
+cam assault 3.0 1.4
+shot shots/people_falls.png
+wait 1.8
+cam assault 2.8 2.0
+shot shots/people_dead.png
+wait 8
+# a hostile robot dog, then shot: it waits for somebody to reboot it. Then one that works for the player
+spawn robodog 1 at 20.5 0 13
+wait 0.5
+cam robodog 2.4 1.0
+shot shots/people_robodog.png
+kill robodog
+wait 2
+cam robodog 2.2 1.1
+shot shots/people_robodog_off.png
+spawn robodog 1 at 18 0 17 ally
+wait 2.2
+cam 16.4 1.0 15.6 -140 -8 50
+shot shots/people_robodog_ally.png
+# the revive, seen from the side: the friend is down, the player kneels at his side, then he stands again
+teleport 18.6 0 17.5 -90 0
+friend ahead 1.5 down
+wait 1.5
+cam 19.4 1.2 20.4 0 -13 50
+shot shots/people_downed.png
+cam off
+look at 20.1 0.4 17.5
+hold use
+wait 1.4
+cam 19.4 1.2 20.4 0 -13 50
+shot shots/people_revive.png
+wait 2.2
+release use
+wait 0.8
+cam 19.4 1.4 20.6 0 -8 50
+shot shots/people_saved.png
+assert revives == 1

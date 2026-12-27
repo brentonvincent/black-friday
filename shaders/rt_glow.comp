@@ -1,0 +1,16 @@
+#version 460
+// The light that torches' lit patches throw back (torch_bounce() in lighting.glsl), at half size for everything solid in the picture. It is so soft that the shading pass can read it from here beside the occlusion, a quarter of the work.
+// Your own arms and see-through things are not in the half-size images, shade() still asks torch_bounce() for them. dst = result, irradiance.
+#include "common.glsl"
+#define dFdx(v) ((v) * 0.0)             // see rt_reflect.comp
+#define dFdy(v) ((v) * 0.0)
+#include "material.glsl"
+#include "lighting.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+PUSH(PushImage)
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(vec2(c), p.size))) return;
+    ivec2 px = HALF_TO_FULL(c); float d = FETCH(G.tex_depth, px).r; if (d <= 0.0 || depth_is_vm(d)) { imageStore(i2d[p.dst], c, vec4(0.0)); return; }
+    vec3 w = WORLD_FROM_DEPTH((vec2(px) + 0.5) * G.inv_res, d), n = unpack_normal(FETCH(G.tex_nr, px)), v = G.cam - w, on, mirror; float far = length(v);
+    torch_bounce(w, n, n, 0.0, 1.0, bounce_seen(probe_uvw(w + n * 0.25 + v * min(0.6 / max(far, 1e-3), 0.5))), on, mirror); imageStore(i2d[p.dst], c, vec4(on, 1.0));
+}

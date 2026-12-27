@@ -1,0 +1,12 @@
+#version 460
+// Glow, way down: 13-tap filter that does not flicker. u0 = 1 on the first step: very bright single pixels are tamed.
+#include "common.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+PUSH(PushImage)
+vec3 s(vec2 uv, vec2 o) { return TEXL(p.src, SMP_CLAMP, uv + o * p.inv_size * 0.5, 0.0).rgb; }
+vec4 w(vec3 c, float k) { float t = p.u0 != 0u ? k / (1.0 + lum(c)) : k; return vec4(c * t, t); }
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(vec2(c), p.size))) return; vec2 uv = (vec2(c) + 0.5) * p.inv_size;
+    vec3 a = s(uv, vec2(-2, -2)), b = s(uv, vec2(0, -2)), d = s(uv, vec2(2, -2)), e = s(uv, vec2(-2, 0)), f = s(uv, vec2(0)), g = s(uv, vec2(2, 0)), h = s(uv, vec2(-2, 2)), i = s(uv, vec2(0, 2)), j = s(uv, vec2(2)), k = s(uv, vec2(-1)), l = s(uv, vec2(1, -1)), m = s(uv, vec2(-1, 1)), n = s(uv, vec2(1));
+    vec4 r = w((k + l + m + n) * 0.25, 0.5) + w((a + b + e + f) * 0.25, 0.125) + w((b + d + f + g) * 0.25, 0.125) + w((e + f + h + i) * 0.25, 0.125) + w((f + g + i + j) * 0.25, 0.125); imageStore(i2d[p.dst], c, vec4(min(r.rgb / r.a, vec3(400.0)), 1.0));
+}

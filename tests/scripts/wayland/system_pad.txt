@@ -1,0 +1,22 @@
+# With a gamepad of the kernel (system_pad.py, started beside this): found, asked, accepted, menu, match, turned and walked, aimed, shot, paused, lost.
+#   PAD_ONLY=0x045e/0x0b13 EXPECT=30 tools/gpu.sh light tests/scripts/wayland.sh <program> tests/scripts/wayland/system_pad.txt <folder> & tests/scripts/wayland/system_pad.py xbox <folder>/game.log
+expect not in use
+wait 2.6
+shot 1_asked
+expect the player uses the controller
+wait .8
+shot 2_menu
+expect match started
+wait 4.5
+shot 3_match
+wait 3.9
+shot 4_moved
+wait 1.1
+shot 5_aim
+wait 1.6
+shot 6_shot
+wait 1.5
+shot 7_pause
+expect controller gone
+wait .6
+shot 8_lost

@@ -1,0 +1,23 @@
+# The table of contents in the host's pack is wrong: it says that Alex has all of it already. So the question names a small size. The check over the whole file notices it, what was left out comes, too, and Alex ends up with the host's version to the last byte.
+# Played by tools/test_update.py, which makes the game folders of both versions.
+folders: Sam 1.3!table, Alex 1.2
+after: Alex 1.3
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait until net_state == hosting 20
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until update == offer 30
+Alex: print update_text
+Alex: assert update_here > 50000000
+Alex: update yes
+Alex: wait until update == ready 400
+Alex: assert update_here == 0
+Alex: update restart
+Alex: load store 7
+Alex: assert version == 1.3
+Alex: update back
+Alex: wait until here == 1 30
+Sam:  wait until players == 2 400
+Alex: wait 4
+meet read 0

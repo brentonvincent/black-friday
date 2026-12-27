@@ -1,0 +1,13 @@
+#version 460
+// Start-up table: tiling noise. r = cloud-like, g = cellular, b = white, a = fine cloud-like.
+#include "common.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+PUSH(PushImage)
+vec2 grad(ivec2 c, int n, uint s) { c = ((c % n) + n) % n; float a = hash_f(uvec2(c), s) * 2.0 * PI; return vec2(cos(a), sin(a)); }
+float perlin(vec2 x, int n, uint s) { ivec2 i = ivec2(floor(x)); vec2 f = fract(x), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); return mix(mix(dot(grad(i, n, s), f), dot(grad(i + ivec2(1, 0), n, s), f - vec2(1, 0)), u.x), mix(dot(grad(i + ivec2(0, 1), n, s), f - vec2(0, 1)), dot(grad(i + ivec2(1, 1), n, s), f - vec2(1, 1)), u.x), u.y); }
+float fbm(vec2 uv, int n, int oct, uint s) { float v = 0.0, a = 0.5; for (int k = 0; k < oct; k++) { v += a * perlin(uv * float(n), n, s + uint(k)); n *= 2; a *= 0.52; } return v; }
+float cells(vec2 uv, int n, uint s) { vec2 x = uv * float(n); ivec2 i = ivec2(floor(x)); float d = 9.0; for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { ivec2 q = i + ivec2(z, y), w = ((q % n) + n) % n; vec2 o = vec2(q) + vec2(hash_f(uvec2(w), s), hash_f(uvec2(w), s + 9u)) - x; d = min(d, dot(o, o)); } return sqrt(d); }
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy); vec2 uv = (vec2(c) + 0.5) * p.inv_size; vec2 warp = vec2(fbm(uv, 4, 4, 50u), fbm(uv, 4, 4, 60u)) * 0.12;
+    imageStore(i2d[p.dst], c, vec4(sat(fbm(uv + warp, 4, 7, 1u) * 0.95 + 0.5), sat(cells(uv, 12, 20u)), hash_f(uvec2(c), 77u), sat(fbm(uv, 24, 4, 31u) * 0.95 + 0.5)));
+}

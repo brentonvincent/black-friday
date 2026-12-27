@@ -1,0 +1,21 @@
+# The others do not wait: the match has begun when the map is here, and Alex comes into the running match.
+# Played by tools/test_maps.py, which makes the finished games: Sam has the map, Alex has not.
+folders: Sam whole, Alex bare
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  set map carrier
+Sam:  wait 3
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until map_step == offer 40
+Alex: update yes
+Alex: wait until map_got > 3000000 40
+meet half 0
+Sam:  start
+Sam:  assert phase == Prep
+Alex: wait until map == carrier 60
+Alex: wait until here == 1 20
+Alex: assert phase == Prep
+Sam:  wait until players == 2 20
+wait 1
+meet in_the_match

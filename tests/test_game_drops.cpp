@@ -1,0 +1,105 @@
+// Guns on the floor: who drops them, who gets rounds out of them, who can take them, and that no round and no dollar appears from nowhere.
+#include "test_game_sim_kit.h"
+static constexpr f32 EAST = -PI * .5f, WEST = PI * .5f, NORTH = 0;
+static void quiet(Match& m) { m.s.wave.timer = 1e6f; }
+static void arm(Player& p, WeaponId id, int reserve = 0, u8 tier = 0, u16 attach = 0) { WeaponSlot w{id, tier, attach}; w.mag = (u16)weapon_mag_size(w); w.reserve = (u16)reserve; p.weapons[p.cur] = w; loadout_changed(p); }
+static int lying(const Sim& s) { int n = 0; for (const Pickup& q : s.pickups) n += q.kind == PickupKind::Gun; return n; }
+static Pickup* first_gun(Sim& s) { for (Pickup& q : s.pickups) if (q.kind == PickupKind::Gun) return &q; return nullptr; }
+static void clean(Sim& s) { for (Pickup& q : s.pickups) q = Pickup{}; }
+static const vec3 SPOT{0, 0, 10.8f};
+
+static void who_drops() {
+    Match m(3); quiet(m); m.run(.2f); Sim& s = m.s; int guns = 0;
+    for (int k = 0; k < (int)EnemyType::COUNT; k++) {
+        const EnemyType t = (EnemyType)k; const bool machine = is_machine(t) || t == EnemyType::Dog; int least = 9999, most = 0;
+        for (int i = 0; i < 200; i++) {
+            clean(s); Enemy x; x.type = t; x.gun = edef(t).gun; x.pos = SPOT; drop_loot(s, x, 0); CHECK(lying(s) == (machine ? 0 : 1), "%s left %d guns", edef(t).name, lying(s)); if (machine) continue;
+            const Pickup& q = *first_gun(s); guns++; least = std::min<int>(least, q.gun.mag); most = std::max<int>(most, q.gun.mag); CHECK(q.gun.id == x.gun && sim_gun_is_ammo(q.gun) && q.gun.reserve == wdef(x.gun).mag && dist_xz(q.pos, x.pos) < .75f && std::fabs(q.pos.y) < .05f && q.ttl == 30, "%s: %s with %d + %d, %.2f m away at height %.2f", edef(t).name, wdef(q.gun.id).name, q.gun.mag, q.gun.reserve, dist_xz(q.pos, x.pos), q.pos.y);
+        }
+        if (!machine) { const int mag = wdef(edef(t).gun).mag; CHECK(least >= std::max(1, (int)std::floor(mag * .25f)) && most <= (int)std::ceil(mag * .5f) && most > least - 1, "%s: %d to %d rounds of %d", edef(t).name, least, most, mag); std::printf("  %-12s drops the %-17s with %d to %d rounds\n", edef(t).name, wdef(edef(t).gun).name, least, most); }
+    }
+    // a real kill, and the gun is gone after half a minute
+    clean(s); m.put(0, SPOT + vec3{0, 0, 5}, NORTH); s.players[0].spawn_protect = 99; Enemy* e = m.foe(EnemyType::Assault, SPOT); sim_hurt_enemy(s, *e, 1e5f, HIT_BODY, e->pos, {0, 0, -1}, 0, WeaponId::StockingStuffer, 0); CHECK(lying(s) == 1 && first_gun(s)->gun.id == WeaponId::AssemblyRequired, "%d guns after one kill", lying(s)); m.run(29); CHECK(lying(s) == 1, "still there"); m.run(2); CHECK(lying(s) == 0, "gone"); CHECK(guns == 1800, "%d", guns);
+}
+static void rounds_for_the_same_gun() {
+    Match m(4); quiet(m); m.run(.2f); Sim& s = m.s; Player& p = s.players[0]; m.put(0, SPOT + vec3{3, 0, 0}, EAST); arm(p, WeaponId::Doorbuster, 10); m.run(.7f);
+    const int i = sim_drop_gun(s, {WeaponId::Doorbuster, 0, ATT_FOUND, 4, 8}, SPOT); CHECK(i >= 0, "dropped"); m.run(.1f); CHECK(p.held().reserve == 10 && lying(s) == 1, "nothing happens from afar"); m.put(0, SPOT + vec3{.3f, 0, 0}, EAST); const SimEvent* v = m.find(Ev::PickupTaken);
+    CHECK(p.held().reserve == 14 && p.held().mag == 8 && !lying(s) && v && v->b == (int)PickupKind::Ammo && v->c == 4, "the same shotgun: 4 rounds more, no second gun: %d + %d, %d lie there", p.held().mag, p.held().reserve, lying(s));
+    // it also works for the gun on the back, and never fills more than he can carry
+    const int full = weapon_reserve_max(p.held()); p.held().reserve = (u16)(full - 2); loadout_changed(p); m.press(0, BTN_WEAPON_2); m.tick(); m.cmd[0].down = 0; m.run(1); sim_drop_gun(s, {WeaponId::Doorbuster, 0, ATT_FOUND, 4, 8}, p.body.pos); m.tick(); int have = 0; for (const WeaponSlot& w : p.weapons) if (w.id == WeaponId::Doorbuster) have = w.reserve; CHECK(have == full && !lying(s), "%d of %d", have, full);
+    sim_drop_gun(s, {WeaponId::Doorbuster, 0, ATT_FOUND, 4, 8}, p.body.pos); m.run(.2f); CHECK(lying(s) == 1, "with full pockets it stays for later"); std::string say; m.look_at(0, first_gun(s)->pos); m.tick(); CHECK(sim_use_target(s, 0, &say) < USE_PICKUP, "and nobody is asked to take a gun he has: \"%s\"", say.c_str());
+    // a found gun that somebody has filled up is no longer a few loose rounds: it waits for its owner
+    clean(s); for (WeaponSlot& w : p.weapons) if (w.id == WeaponId::Doorbuster) w.reserve = 0; loadout_changed(p); sim_drop_gun(s, {WeaponId::Doorbuster, 0, ATT_FOUND, 8, 40}, p.body.pos); m.run(.3f); CHECK(lying(s) == 1 && first_gun(s)->ttl > 80, "a filled-up gun stays on the floor for a while: %d there", lying(s));
+}
+static void another_gun() {
+    Match m(5); quiet(m); m.run(.2f); Sim& s = m.s; Player& p = s.players[0]; m.put(0, SPOT, NORTH); const int slot = p.cur, other = 1 - slot; CHECK(p.weapons[other].id == WeaponId::None, "one slot is free at the start"); const WeaponSlot pistol = p.held();
+    auto hold = [&](f32 seconds) { m.press(0, BTN_USE); m.run(seconds); m.cmd[0].down = 0; m.run(.1f); }; auto face = [&] { m.look_at(0, first_gun(s)->pos + vec3{0, .05f, 0}); m.tick(); };
+    sim_drop_gun(s, {WeaponId::AssemblyRequired, 0, ATT_FOUND, 9, 30}, SPOT + vec3{0, 0, -1.1f}); m.put(0, SPOT, NORTH); std::string say; CHECK(sim_use_target(s, 0, &say) < 0, "not while he looks straight ahead: \"%s\"", say.c_str()); face(); const int t = sim_use_target(s, 0, &say); CHECK(t >= USE_PICKUP && say == "Hold F to take the assault rifle", "\"%s\"", say.c_str());
+    hold(.15f); CHECK(p.weapons[other].id == WeaponId::None && lying(s) == 1, "a short tap takes nothing"); m.run(.2f); hold(TAKE_GUN_S + .1f); CHECK(p.weapons[other].id == WeaponId::AssemblyRequired && p.weapons[other].mag == 9 && p.weapons[other].reserve == 30 && !lying(s), "into the free slot: %s %d + %d, %d lie there", wdef(p.weapons[other].id).name, p.weapons[other].mag, p.weapons[other].reserve, lying(s)); m.run(1.2f); CHECK(p.cur == other, "and into the hands");
+    // both slots full: swap, and swap back. Nothing gets lost and nothing is won.
+    p.weapons[other] = {WeaponId::AssemblyRequired, 2, ATT_REDDOT | ATT_GRIP, 11, 77}; loadout_changed(p); m.run(1); sim_drop_gun(s, {WeaponId::BulkBuy, 0, ATT_FOUND, 40, 100}, SPOT + vec3{0, 0, -1.1f}); face(); sim_use_target(s, 0, &say); CHECK(say == "Hold F to swap for the machine gun", "\"%s\"", say.c_str()); hold(TAKE_GUN_S + .1f);
+    CHECK(p.held().id == WeaponId::BulkBuy && p.held().mag == 40 && lying(s) == 1, "swapped: %s", wdef(p.held().id).name); const Pickup mine = *first_gun(s); CHECK(mine.gun.id == WeaponId::AssemblyRequired && mine.gun.tier == 2 && mine.gun.attach == (ATT_REDDOT | ATT_GRIP) && mine.gun.mag == 11 && mine.gun.reserve == 77 && mine.ttl > 80, "his own lies there as it was: tier %d, parts %d, %d + %d", mine.gun.tier, mine.gun.attach, mine.gun.mag, mine.gun.reserve);
+    m.run(1.2f); face(); hold(TAKE_GUN_S + .1f); m.run(.1f); CHECK(p.held().id == WeaponId::AssemblyRequired && p.held().tier == 2 && p.held().attach == (ATT_REDDOT | ATT_GRIP) && p.held().mag == 11 && p.held().reserve == 77, "and back again: %d + %d", p.held().mag, p.held().reserve); CHECK(p.weapons[slot].id == pistol.id && p.weapons[slot].mag == pistol.mag && p.weapons[slot].reserve == pistol.reserve, "the pistol was never touched");
+}
+// A gun in front of a machine: whoever looks at the gun gets the gun, whoever looks at the machine gets the machine, sold out or not.
+static void before_a_machine() {
+    Match m(6); quiet(m); m.run(.2f); Sim& s = m.s; int seen = 0; for (int i = 0; i < (int)s.interacts.size(); i++) { const Interact v = s.interacts[i]; if (v.kind != Interact::Vending && v.kind != Interact::GunLaptop) continue; const vec3 out = forward_of(v.yaw), stand = vec3{v.pos.x, 0, v.pos.z} + out * 1.35f; if (!char_fits(s.world, stand + vec3{0, .1f, 0}, .34f, 1.6f)) continue;
+        for (const bool empty : {false, true}) { if (empty && v.kind != Interact::Vending) continue; clean(s); m.put(0, stand, wrap_pi(v.yaw + PI)); s.interacts[i].cooldown = empty ? 100.f : 0.f; s.interacts[i].available = !empty; const int at = sim_drop_gun(s, {WeaponId::NightShift, 0, ATT_FOUND, 9, 30}, stand - out * .62f); CHECK(at >= 0, "dropped"); std::string say; seen++;
+            m.look_at(0, s.pickups[at].pos + vec3{0, .05f, 0}); m.tick(); CHECK(sim_use_target(s, 0, &say) == USE_PICKUP + at, "%s%s: he looks at the gun and reads \"%s\"", v.kind == Interact::Vending ? "drinks machine" : "gun counter", empty ? ", sold out" : "", say.c_str());
+            m.look_at(0, v.pos + vec3{0, v.pos.y < .5f ? 1.1f : 0.f, 0}); m.tick(); CHECK(sim_use_target(s, 0, &say) == i, "%s%s: he looks at it and reads \"%s\"", v.kind == Interact::Vending ? "drinks machine" : "gun counter", empty ? ", sold out" : "", say.c_str()); } }
+    CHECK(seen >= 3, "only %d tries", seen);
+}
+// The event says which gun the rounds went to, so that the screen can name the one on the back.
+static void which_gun_gets_them() {
+    Match m(5); quiet(m); m.run(.2f); Sim& s = m.s; Player& p = s.players[0]; m.put(0, SPOT, NORTH); arm(p, WeaponId::AssemblyRequired); p.weapons[1 - p.cur] = {WeaponId::StockingStuffer, 0, 0, 15, 20}; loadout_changed(p); m.run(1.2f);
+    sim_drop_gun(s, {WeaponId::StockingStuffer, 0, ATT_FOUND, 5, 0}, p.body.pos); int seen = 0; f32 f = -1; for (int i = 0; i < 30; i++) { m.tick(); for (const SimEvent& e : m.last) if (e.type == Ev::PickupTaken) { seen++; f = e.f; } } CHECK(seen == 1 && (WeaponId)(int)f == WeaponId::StockingStuffer, "%d events, rounds for gun %g", seen, f);
+}
+static void a_friends_gun() {
+    Match m(6, 2); quiet(m); m.run(.2f); Sim& s = m.s; Player& p = s.players[0]; m.put(1, SPOT + vec3{8, 0, 0}, EAST); m.put(0, SPOT, NORTH); arm(p, WeaponId::AssemblyRequired, 20); m.run(.7f);
+    sim_drop_gun(s, {WeaponId::AssemblyRequired, 3, ATT_SCOPE, 30, 100}, p.body.pos); m.run(.3f); CHECK(lying(s) == 1 && p.held().reserve == 20, "running over a friend's tuned rifle does not eat it"); clean(s); sim_drop_gun(s, {WeaponId::AssemblyRequired, 0, 0, 30, 100}, p.body.pos); m.run(.3f); CHECK(lying(s) == 1 && p.held().reserve == 20, "nor one from the shop");
+    // but he may trade: his own for the better one
+    clean(s); sim_drop_gun(s, {WeaponId::AssemblyRequired, 3, ATT_SCOPE, 25, 100}, SPOT + vec3{0, 0, -1.1f}); m.look_at(0, first_gun(s)->pos + vec3{0, .05f, 0}); m.tick(); std::string say; CHECK(sim_use_target(s, 0, &say) >= USE_PICKUP && say == "Hold F to swap for the assault rifle III", "\"%s\"", say.c_str());
+    m.press(0, BTN_USE); m.run(TAKE_GUN_S + .1f); m.cmd[0].down = 0; m.run(.2f); CHECK(p.held().tier == 3 && p.held().attach == ATT_SCOPE && p.held().mag == 25 && p.held().reserve == 100, "the tuned one in his hands: tier %d, %d + %d", p.held().tier, p.held().mag, p.held().reserve); CHECK(lying(s) == 1 && first_gun(s)->gun.tier == 0 && first_gun(s)->gun.reserve == 20, "his old one on the floor, as it was");
+    // never the other way round: F must not turn his tuned rifle into a plain one
+    m.run(.3f); m.look_at(0, first_gun(s)->pos + vec3{0, .05f, 0}); m.tick(); const int in_it = first_gun(s)->gun.mag + first_gun(s)->gun.reserve; CHECK(sim_use_target(s, 0, &say) >= USE_PICKUP && say == "Hold F to take its rounds", "a plain one is no trade for his tuned one: \"%s\"", say.c_str()); m.press(0, BTN_USE); m.run(TAKE_GUN_S + .3f); m.cmd[0].down = 0; m.run(.1f);
+    CHECK(p.held().tier == 3 && p.held().attach == ATT_SCOPE && lying(s) == 1, "holding F there does not change his gun: tier %d", p.held().tier); CHECK(in_it > 0 && p.held().reserve == 100 + in_it && first_gun(s)->gun.mag + first_gun(s)->gun.reserve == 0, "he has the %d rounds: %d", in_it, p.held().reserve); m.look_at(0, first_gun(s)->pos + vec3{0, .05f, 0}); m.tick(); CHECK(sim_use_target(s, 0, nullptr) < USE_PICKUP, "nothing more to take from an empty one");
+    // the same work in both: nothing to win by a trade, and with full pockets nothing at all. One more part on it, and it is worth it.
+    p.weapons[p.cur] = {WeaponId::AssemblyRequired, 1, ATT_GRIP, 30, 0}; p.held().reserve = (u16)weapon_reserve_max(p.held()); loadout_changed(p); auto offer = [&](WeaponSlot g) { clean(s); sim_drop_gun(s, g, SPOT + vec3{0, 0, -1.1f}); m.look_at(0, first_gun(s)->pos + vec3{0, .05f, 0}); m.tick(); say.clear(); return sim_use_target(s, 0, &say) >= USE_PICKUP ? say : std::string(); };
+    CHECK(offer({WeaponId::AssemblyRequired, 1, ATT_LASER, 5, 10}).empty(), "\"%s\"", say.c_str()); CHECK(offer({WeaponId::AssemblyRequired, 0, ATT_LASER | ATT_GRIP | ATT_SCOPE, 5, 10}).empty(), "\"%s\"", say.c_str()); CHECK(offer({WeaponId::AssemblyRequired, 1, ATT_LASER | ATT_SCOPE, 5, 10}) == "Hold F to swap for the assault rifle I", "\"%s\"", say.c_str());
+    p.held().reserve = (u16)(weapon_reserve_max(p.held()) - 12); CHECK(offer({WeaponId::AssemblyRequired, 1, ATT_LASER, 5, 10}) == "Hold F to take its rounds", "\"%s\"", say.c_str()); m.press(0, BTN_USE); m.run(TAKE_GUN_S + .1f); m.cmd[0].down = 0; m.run(.2f); CHECK((int)p.held().reserve == weapon_reserve_max(p.held()) && first_gun(s) && first_gun(s)->gun.reserve == 0 && first_gun(s)->gun.mag == 3, "only what fits: %d of %d, %d left in it", p.held().reserve, weapon_reserve_max(p.held()), first_gun(s) ? first_gun(s)->gun.mag : -1);
+}
+static void money() {
+    // the claw machine stands next to the ATM: pulling and selling must never pay
+    { Match m(9); m.strict = false; quiet(m); m.run(.2f); Sim& s = m.s; Player& p = s.players[0]; int claw = -1; for (int i = 0; i < (int)s.interacts.size(); i++) if (s.interacts[i].kind == Interact::Claw) claw = i; CHECK(claw >= 0, "no claw machine"); f64 sum = 0; int n = 0, price = 0;
+      for (int i = 0; claw >= 0 && i < 400; i++) { m.put(0, s.interacts[claw].pos * vec3{1, 0, 1} + forward_of(s.interacts[claw].yaw) * 1.f, s.interacts[claw].yaw + PI); p.money = 20000; p.weapons[0] = {WeaponId::StockingStuffer, 0, 0, 15, 45}; p.weapons[1] = {}; p.cur = 0; loadout_changed(p); Request r{Request::Buy}; r.shop = (u8)ShopKind::Claw; r.item_kind = (u8)ItemKind::ClawPull; r.target = (i16)claw; const int before = p.money; if (!sim_request(s, 0, r)) continue; price = before - p.money; m.run(CLAW_S + .1f); for (const WeaponSlot& w : p.weapons) if (w.id != WeaponId::None && w.id != WeaponId::StockingStuffer) { sum += weapon_sell_value(w); n++; } }
+      CHECK(n > 300 && price > 0 && sum / n < price * .75, "%d prizes, one pull costs $%d, a prize sells for $%.0f on average", n, price, n ? sum / n : 0.); std::printf("  claw machine: $%d a pull, a prize sells for $%.0f\n", price, n ? sum / n : 0.); }
+    const int shop = weapon_sell_value({WeaponId::AssemblyRequired}), found = weapon_sell_value({WeaponId::AssemblyRequired, 0, ATT_FOUND}); CHECK(shop == 1150 && found == 110, "a rifle sells for $%d, one off the floor for $%d", shop, found); CHECK(weapon_sell_value({WeaponId::AssemblyRequired, 1, ATT_FOUND | ATT_REDDOT}) > found + 200, "what he put into it counts");
+    for (int k = 0; k < (int)EnemyType::COUNT; k++) if (const WeaponId g = edef((EnemyType)k).gun; g != WeaponId::None) CHECK(weapon_sell_value({g, 0, ATT_FOUND}) <= std::max(200, edef((EnemyType)k).reward_body * 2), "%s: the gun must not be worth more than the kill: $%d", edef((EnemyType)k).name, weapon_sell_value({g, 0, ATT_FOUND}));
+}
+// Some carry a shotgun, always the same ones. It has to be about as dangerous as the gun of their type: worse up close, better from afar.
+static void shotguns() {
+    for (int w = 1; w <= 5; w++) for (int t = 0; t < (int)EnemyType::COUNT; t++) for (int n = 0; n < 20; n++) CHECK(enemy_gun((EnemyType)t, w, n) == ((EnemyType)t == EnemyType::Looter && n % 3 == 2 ? WeaponId::Doorbuster : edef((EnemyType)t).gun), "wave %d: every third looter brings a shotgun from the first wave on, nobody else anything special", w);
+    CHECK(enemy_gun(EnemyType::Looter, 6, 1) == WeaponId::StockingStuffer && enemy_gun(EnemyType::Looter, 6, 2) == WeaponId::Doorbuster && enemy_gun(EnemyType::Assault, 9, 4) == WeaponId::AssemblyRequired && enemy_gun(EnemyType::Assault, 12, 4) == WeaponId::Doorbuster, "the third looter in wave 6, the fifth soldier from wave 11 on"); CHECK(enemy_gun(EnemyType::Heavy, 30, 3) == WeaponId::BulkBuy && enemy_gun(EnemyType::Riot, 30, 4) == WeaponId::StockingStuffer && enemy_gun(EnemyType::Juggernaut, 30, 1) == WeaponId::BulkBuy, "the others keep theirs");
+    { std::printf("  kinds of guns in the enemies' hands:"); int before = 0; for (const int w : {1, 6, 9, 14}) { std::vector<WeaponId> all; for (int t = 0; t < (int)EnemyType::COUNT; t++) if (!is_machine((EnemyType)t) && t != (int)EnemyType::Dog) for (int n = 0; n < 60; n++) { const WeaponId g = enemy_gun((EnemyType)t, w, n); CHECK(g > WeaponId::BoxCutter && g < WeaponId::COUNT && weapon_ready(g) && ((EnemyType)t != EnemyType::Riot || !wdef(g).two_handed), "%s number %d in wave %d", edef((EnemyType)t).name, n, w); if (std::find(all.begin(), all.end(), g) == all.end()) all.push_back(g); }
+        std::printf(" wave %d: %zu", w, all.size()); CHECK((int)all.size() >= before, "wave %d has fewer kinds than before", w); before = (int)all.size(); } std::puts(""); CHECK(before >= 12, "only %d kinds in wave 14", before); }
+    for (const EnemyType t : {EnemyType::Looter, EnemyType::Specialist, EnemyType::Assault}) for (const f32 far : {5.f, 11.f}) {
+        constexpr int RUNS = 4; f32 harm[2] = {}; for (int n = 0; n < 2 * RUNS; n++) { const int g = n & 1; Match m(21 + n); m.strict = false; quiet(m); m.run(.3f); Sim& s = m.s; Player& p = s.players[0]; const vec3 stand{far * .5f, 0, 10.8f}, foe{-far * .5f, 0, 10.8f}; m.put(0, stand, WEST); Enemy* e = m.foe(t, foe, EAST); if (g) e->gun = WeaponId::Doorbuster; const u16 id = e->id;
+            for (int i = 0; i < 60 * 90; i++) { e->hp = e->hp_max = 1e6f; e->pos = foe; e->vel = {}; p.body.pos = stand; p.body.vel = {}; p.spawn_protect = 0; const f32 before = p.health = PLAYER_HP; p.plate_hp = 0; p.plates = 0; m.tick(); if (e->id != id) break; harm[g] += std::max(0.f, before - p.health); } }
+        std::printf("  %-10s at %2.0f m: %.1f damage a second with his own gun, %.1f with a shotgun\n", edef(t).name, far, harm[0] / 90 / RUNS, harm[1] / 90 / RUNS); const f32 ratio = harm[1] / std::max(harm[0], 1.f); CHECK(far < 8 ? ratio > .75f && ratio < 1.9f : ratio > .15f && ratio < .85f, "%s at %.0f m: %.0f with a shotgun, %.0f with his own", edef(t).name, far, harm[1] / RUNS, harm[0] / RUNS);
+    }
+}
+// Whoever brings a bigger gun than the others of his kind is at least about as dangerous as they are.
+static void bigger_guns() {
+    struct { EnemyType who; WeaponId gun; } T[] = {{EnemyType::Heavy, WeaponId::Wholesale}, {EnemyType::Heavy, WeaponId::Overstock}, {EnemyType::Looter, WeaponId::RestockingFee}, {EnemyType::Looter, WeaponId::OldStock}, {EnemyType::Specialist, WeaponId::FamilySize}};
+    for (const auto& t : T) for (const f32 far : {6.f, 12.f}) {
+        f32 harm[2] = {}; for (int g = 0; g < 2; g++) for (int k = 0; k < 2; k++) { Match m(41 + g * 7 + k); m.strict = false; quiet(m); m.run(.3f); Sim& s = m.s; Player& p = s.players[0]; const vec3 stand{far * .5f, 0, 10.8f}, foe{-far * .5f, 0, 10.8f}; m.put(0, stand, WEST); Enemy* e = m.foe(t.who, foe, EAST); if (g) e->gun = t.gun; const u16 id = e->id;
+            for (int i = 0; i < 60 * 90; i++) { e->hp = e->hp_max = 1e6f; e->pos = foe; e->vel = {}; p.body.pos = stand; p.body.vel = {}; p.spawn_protect = 0; const f32 before = p.health = PLAYER_HP; p.plate_hp = 0; p.plates = 0; m.tick(); if (e->id != id) break; harm[g] += std::max(0.f, before - p.health); } }
+        std::printf("  %-10s at %2.0f m: %.1f damage a second with his own gun, %.1f with the %s\n", edef(t.who).name, far, harm[0] / 180, harm[1] / 180, weapon_kind(t.gun)); const f32 ratio = harm[1] / std::max(harm[0], 1.f); CHECK(ratio > (far < 8 || wdef(t.gun).rpm < wdef(edef(t.who).gun).rpm ? .75f : .45f) && ratio < 1.7f, "%s at %.0f m: %.0f with the %s, %.0f with his own", edef(t.who).name, far, harm[1], weapon_kind(t.gun), harm[0]);
+    }
+    CHECK(enemy_gun(EnemyType::Heavy, 14, 1) == WeaponId::Wholesale && enemy_gun(EnemyType::Heavy, 14, 2) == WeaponId::Overstock && enemy_gun(EnemyType::Heavy, 13, 1) == WeaponId::Overstock && enemy_gun(EnemyType::Heavy, 14, 0) == WeaponId::BulkBuy, "the second Heavy brings the big one from wave 14 on");
+}
+int main() {
+    struct { const char* name; void (*run)(); } T[] = {{"before a machine", before_a_machine}, {"bigger guns", bigger_guns}, {"who drops", who_drops}, {"the same gun", rounds_for_the_same_gun}, {"another gun", another_gun}, {"which gun", which_gun_gets_them}, {"a friend's gun", a_friends_gun}, {"money", money}, {"shotguns", shotguns}};
+    for (auto& t : T) { const int before = g_fail; const f64 t0 = cpu_ms(); t.run(); std::printf("%-20s %s  %.2f s\n", t.name, g_fail == before ? "ok" : "FAILED", (cpu_ms() - t0) * 1e-3); }
+    std::printf(g_fail ? "drops: %d of %d checks FAILED\n" : "drops ok (%d checks)\n", g_fail ? g_fail : g_checks, g_checks); return g_fail != 0;
+}

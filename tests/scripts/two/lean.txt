@@ -1,0 +1,84 @@
+# Round a corner: what one player does and what the other one sees of it, both ways, on the keyboard and with a controller, and a kill round the corner that the host counts.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 90
+Sam:  start
+wait until phase == Prep 20
+Sam:  god all
+Sam:  wave 3 prep
+Sam:  player 1 give assembly_required reddot grip
+Sam:  give bulk_buy
+Sam:  teleport -21 0 20.2 90 0
+Sam:  player 1 teleport -24.4 0 20.2 -90
+wait .8
+meet there
+wait .5
+Alex: look -90 0
+Alex: hold aim
+Alex: hold callin_e
+wait 1
+Alex: assert lean > .98
+meet right
+wait .5
+Sam:  assert friend_lean > .95
+shot 01_right together
+wait .3
+Alex: release callin_e
+Alex: hold callin_q
+wait 1
+Alex: assert lean < -.98
+meet left
+wait .5
+Sam:  assert friend_lean < -.95
+shot 02_left together
+wait .3
+Alex: release aim
+wait 1
+Alex: assert lean == 0
+meet straight
+wait .5
+Sam:  assert friend_lean < .03
+Sam:  assert friend_lean > -.03
+Alex: release all
+Sam:  pad on
+Sam:  pad hold lt
+wait .5
+Sam:  pad press right
+wait 1
+Sam:  assert lean > .98
+meet host
+wait .5
+Alex: assert friend_lean > .95
+shot 03_other_way together
+wait .3
+Sam:  pad release lt
+wait 1
+Sam:  assert lean == 0
+meet back
+wait .5
+Alex: assert friend_lean < .03
+Sam:  pad off
+# the guest shoots round a corner at somebody he cannot see standing straight, and the host counts it
+Sam:  wave 3 prep
+Sam:  teleport -6 0 -13 180 0
+Sam:  player 1 teleport -6 0 -9 180
+wait .8
+meet corner
+wait .5
+Alex: look 180 0
+Alex: hold aim
+Alex: hold callin_e
+wait 1
+Alex: assert lean > .98
+meet ready
+wait .3
+Sam:  spawn looter 1 at -6.5 0 -1
+Alex: wait until enemies >= 1 20
+Alex: wait .3
+Alex: look enemy
+Alex: hold fire
+Alex: wait until kills >= 1 6
+Alex: release all
+Sam:  wait until player1.kills >= 1 30
+shot 04_round_the_corner together

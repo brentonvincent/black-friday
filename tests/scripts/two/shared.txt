@@ -1,0 +1,45 @@
+# What is decided together: the guest shops, gets cash, repairs the power, marks a place and calls in help. The break only ends early when both hold Enter.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 30
+Sam:  start
+wait until phase == Prep 20
+Sam:  god all
+Sam:  wave 5 prep
+Sam:  player 1 money 9000
+Sam:  player 1 teleport gun_laptop 1
+Alex: wait until money == 9000 15
+Alex: wait .5
+Alex: assert prompt != none
+Alex: buy assembly_required
+Alex: wait until weapon == assembly_required 15
+Alex: assert money < 9000
+meet bought 1
+Sam:  assert player1.weapon == assembly_required
+Sam:  assert player1.money < 9000
+Sam:  assert money == 500
+wait .5
+Sam:  blackout 2
+Sam:  player 1 teleport breaker:2 1
+Alex: wait until circuit2 == Off 15
+Alex: wait .5
+Alex: hold use
+wait until circuit2 == On 15
+Alex: release use
+wait .5
+assert seen.CircuitOn == 1
+Alex: press ping
+wait until seen.Ping == 1 15
+Sam:  player 1 give gunship
+Alex: wait until callin1 != None 15
+Alex: press callin_q
+wait until seen.CallinStart == 1 15
+wait 1
+meet helped 1
+Sam:  hold ready
+wait 3
+assert phase == Prep
+meet one_is_ready
+Alex: hold ready
+wait until phase == Fight 15

@@ -1,0 +1,44 @@
+# The shift is won, and both are asked. One wants to stay and one wants to go: the store stays open. After the next shift both leave as winners, and the next match begins in the same room.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 90
+Sam:  start
+wait until phase != Lobby 20
+Sam:  wave 10
+wait until phase == Fight 15
+Sam:  god all
+Sam:  wait .5
+Sam:  kill all
+wait until phase == Victory 30
+assert screen == victory
+assert over == 0
+wait 1
+shot 1_won
+# one wants to go, one to stay
+# the buttons: 760 906 = stay, 1160 906 = leave as winners
+Alex: click 1160 906
+Sam:  wait .5
+Sam:  click 760 906
+wait until phase == Prep 30
+assert wave == 11
+assert screen == none
+wait 1
+# both want to go
+Sam:  wave 20
+wait until phase == Fight 15
+Sam:  wait .5
+Sam:  kill all
+wait until phase == Victory 30
+wait .5
+click 1160 906
+wait until over == 1 15
+wait 1
+shot 2_left_as_winners
+# play again
+Sam:  click 760 906
+wait until phase == Prep 15
+assert wave == 1
+assert players == 2
+wait .5
+assert screen == none

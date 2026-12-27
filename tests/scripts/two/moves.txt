@@ -1,0 +1,50 @@
+# What one player does and what the other one sees of it: stand, walk, sprint, aim, fire, reload, crouch, light, melee, throw.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 90
+Sam:  start
+wait until phase == Prep 20
+Sam:  god all
+Sam:  wave 3 prep
+Sam:  player 1 give assembly_required reddot grip
+Sam:  give bulk_buy
+Sam:  teleport -21 0 20.2 90 0
+Sam:  player 1 teleport -24.8 0 20.2 -90
+wait .5
+shot 01_stand together
+Alex: move 0 -.6
+shot 02_walk_back together .6
+Alex: move 0 0
+Alex: move 0 .8 .9
+Alex: hold aim
+shot 03_aim together .6
+Alex: look -84 1
+Alex: hold fire
+shot 04_fire together .7
+Alex: release all
+Alex: look -90 0
+Alex: press reload
+shot 05_reload together .9
+wait 1.5
+Alex: press crouch
+shot 06_crouch together .6
+Alex: press crouch
+Alex: press light
+shot 07_light together .5
+Alex: press light
+wait .3
+Alex: press melee
+shot 08_melee together .5
+wait .6
+Alex: look -90 14
+Alex: hold frag
+wait .5
+Alex: release frag
+shot 09_throw together .25
+shot 10_in_the_air together .3
+wait 3
+Alex: look 90 0
+Alex: hold sprint
+Alex: move 0 1
+shot 11_sprint_away together .5

@@ -1,0 +1,76 @@
+# "Nothing but the gun" with every new gun: the display lies on its left side, and while loading the rounds in the bag stand below it.
+load store 7
+set hud_style gun
+start
+wait until phase == Prep 20
+god
+teleport -30 0 17.2 -80 0
+wave 3
+wait .5
+kill all
+spawn looter 1 ahead 16
+wait .3
+give clearance
+look -80 -2
+wait 2.8
+shot shots/guns/clearance.png
+press fire
+wait .5
+press reload
+wait .45
+shot shots/guns/clearance_loading.png
+give free_delivery
+look -80 -2
+wait 2.8
+shot shots/guns/free_delivery.png
+press fire
+wait .5
+press reload
+wait .45
+shot shots/guns/free_delivery_loading.png
+give stampede
+look -80 -2
+wait 2.8
+shot shots/guns/stampede.png
+press fire
+wait .5
+press reload
+wait .45
+shot shots/guns/stampede_loading.png
+give two_for_one
+look -80 -2
+wait 2.8
+shot shots/guns/two_for_one.png
+press fire
+wait .5
+press reload
+wait .45
+shot shots/guns/two_for_one_loading.png
+give three_for_two
+look -80 -2
+wait 2.8
+shot shots/guns/three_for_two.png
+press fire
+wait .5
+press reload
+wait .45
+shot shots/guns/three_for_two_loading.png
+give special_order
+look -80 -2
+wait 2.8
+shot shots/guns/special_order.png
+press fire
+wait .5
+press reload
+wait .45
+shot shots/guns/special_order_loading.png
+give spin_cycle
+look -80 -2
+wait 2.8
+shot shots/guns/spin_cycle.png
+hold fire
+wait 1.2
+release fire
+press reload
+wait .45
+shot shots/guns/spin_cycle_loading.png

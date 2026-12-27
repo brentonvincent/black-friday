@@ -1,0 +1,15 @@
+# Two games of the same version from different packagings: Sam's map is not the one that Alex's game knows. Nothing travels, a sentence says why.
+# Played by tools/test_maps.py, which makes the finished games.
+folders: Sam other, Alex bare
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  set map carrier
+Sam:  wait 3
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until map_step == failed 40
+Alex: print update_title
+Alex: assert update_title == "“Sam” has another version of this map. Give both players the same copy of the game."
+Alex: update no
+Alex: assert mode == none
+Alex: wait 1

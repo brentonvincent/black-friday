@@ -1,0 +1,31 @@
+# The lid of the laptop goes down in the middle of it, for longer than a host waits for somebody who says nothing. Later the computer of the host sleeps, too. Both times it goes on where it was, and nobody has to click.
+# Played by tools/test_update.py, which makes the game folders of both versions.
+options: --homes normal,same --delay 1 --jitter 0 --loss 0 --rate 60
+after: Alex 1.3
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait 3.5
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until update == offer 30
+Alex: update yes
+Alex: wait until update_got > 3000000 20
+Alex: asleep 25
+Alex: wait until update_quiet == 1 15
+Alex: print update_line
+Alex: assert update == get
+Alex: wait until update_quiet == 0 40
+Alex: wait until update_got > 20000000 40
+meet half 0
+Sam:  asleep 25
+Alex: wait until update_quiet == 1 15
+Alex: wait until update_quiet == 0 60
+Alex: wait until update == ready 400
+Alex: update restart
+Alex: load store 7
+Alex: assert version == 1.3
+Alex: update back
+Alex: wait until here == 1 30
+meet in 0
+wait 3
+assert players == 2

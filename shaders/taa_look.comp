@@ -1,0 +1,38 @@
+#version 460
+// Anti-aliasing, step 1 at render size: where did every pixel come from, was it in view in the last frame, and has a line thinner than a pixel been seen here?
+// The jittered samples hit such a line (a wire, the rim of a shelf far away) only in some frames. Without that memory step 2 would throw it away in the others, and it would flicker.
+#include "taa.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+float relit(float b, float k) { float l = b * b / max(1.0 - b * b, 1e-4) * k; return sqrt(l / (1.0 + l)); }      // a remembered brightness after the light has changed
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy), hi = ivec2(G.res) - 1; if (any(greaterThan(c, hi))) return;
+    float zb = -1.0, l[9]; ivec2 best = c;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { ivec2 q = clamp(c + ivec2(x, y), ivec2(0), hi); float z = FETCH(G.tex_depth, q).r; l[(y + 1) * 3 + x + 1] = tone(lum(FETCH(p.hdr, q).rgb)); if (z > zb) { zb = z; best = q; } }
+    Seen s = Seen(1.0, 0.0, 127.0, 0.0, false); float ridge = 0.0, gap = 0.0; for (int k = 0; k < 4; k++) { ridge = max(ridge, l[4] - max(l[k], l[8 - k])); gap = max(gap, min(l[k], l[8 - k]) - l[4]); }      // brighter (or darker) than both neighbours across: a thin line
+    vec2 uv = (vec2(c) + 0.5 - G.jitter) * G.inv_res, mv; float before = 127.0;                     // before: how far away this thing was in the last frame
+    bool sky = zb <= 0.0, cloud = FETCH(G.tex_depth, c).r <= 0.0, gun = depth_is_vm(zb), moving = !sky && FETCH(G.tex_nr, best).a > 0.5;
+    if (sky) { vec4 a = G.inv_vp * vec4((vec2(c) + 0.5) * G.inv_res * 2.0 - 1.0, 1e-4, 1.0), h = G.prev_vp_nj * vec4(a.xyz / a.w - G.cam, 0.0); mv = h.w > 0.0 ? uv - (h.xy / h.w * 0.5 + 0.5) : vec2(2.0); }        // clouds are infinitely far: only turning moves them
+    else {
+        mv = FETCH(G.tex_velocity, best).rg; s.z = LINEAR_Z(zb); before = s.z;
+        if (!gun) { vec4 h = G.prev_vp_nj * vec4(WORLD_FROM_DEPTH((vec2(best) + 0.5) * G.inv_res, zb), 1.0); before = max(h.w, 0.0); if (moving) s.mover = length((uv + (vec2(best) - vec2(c)) * G.inv_res - mv - (h.xy / h.w * 0.5 + 0.5)) * G.res) > 0.5; }      // against the standing world
+    }
+    vec2 ouv = uv - mv, at = ouv * G.res + G.prev_jitter; bool lost = p.first != 0u || any(lessThan(ouv, vec2(0.0))) || any(greaterThan(ouv, vec2(1.0)));
+    float speed = length(mv * G.out_res), fast = lost ? 1.0 : sat(speed * 0.4), lo = l[0], up = l[0]; for (int k = 1; k < 9; k++) { lo = min(lo, l[k]); up = max(up, l[k]); }
+    s.bright = mix(up, ridge > 0.035 ? l[4] : 0.0, fast); s.dark = mix(lo, gap > 0.035 ? l[4] : 1.0, fast);         // standing still everything around counts, moving only thin lines: what else is brighter or darker than the new picture has gone
+    vec4 nr = FETCH(G.tex_nr, c); float mirror = sky ? 0.0 : (1.0 - smoothstep(0.3, 0.55, nr.b)) * smoothstep(0.8, 0.95, unpack_normal(nr).y);          // a shiny floor: what it mirrors moves although the floor does not, so forget sooner
+    float fresh = p.fresh != 0u ? FETCH(p.fresh, c).r : 0.0; if (fresh > 0.04) { s.bright = 0.0; s.dark = 1.0; }
+    if (!lost) {
+        uvec4 g = textureGather(usampler2D(tu2d[nonuniformEXT(p.seen_old)], smp[SMP_POINT]), at * G.inv_res); Seen o[4]; float far = 0.0, near = 1e9; bool mover = false; for (int k = 0; k < 4; k++) { o[k] = unpack_seen(g[k]); far = max(far, o[k].z); near = min(near, o[k].z); mover = mover || o[k].mover; }
+        // Something nearer stood here. Has it gone, or did the samples only miss it because it is as thin as a wire? If it went on as in the last frame and still stays with what is here now, it is a wire.
+        float apart = length((FETCH(p.motion_old, clamp(ivec2(at), ivec2(0), hi)).rg - mv) * G.res); bool gone = apart > 0.7 && far < before * 0.86 - 0.02;
+        lost = gone || (mover && !moving) || (mover && apart > 3.0 + 0.5 * length(mv * G.res)) || (moving && near > before * 1.35 + 0.1);          // or a thing that moves by itself stood here, or this thing was not here yet
+        if (!lost) {
+            vec2 f = fract(at - 0.5); int n = f.x < 0.5 ? (f.y < 0.5 ? 3 : 0) : (f.y < 0.5 ? 2 : 1); Seen m = o[n]; vec4 is = TEXL(p.small, SMP_CLAMP, uv, 0.0), was = TEXL(p.small_old, SMP_CLAMP, ouv, 0.0); float turned = smoothstep(0.03, 0.09, min(abs(is.r - was.r), abs(is.a - was.a)) - 0.4 * min(is.g, was.g) - 0.05 * fast), keep = mix(mix(0.975, 0.75, mirror), 0.8, fast) * (1.0 - turned);
+            vec4 lit = TEXL(p.light, SMP_CLAMP, uv, 0.0); if (lit.a > 0.0) { float k = exp2(lit.r); m.bright = relit(m.bright, k); m.dark = relit(m.dark, k); }
+            float sink = cloud ? smoothstep(0.004, 0.02, was.r - is.r) : 0.0;            // lightning fades: no bright rim of the old sky around the gun
+            s.bright = max(s.bright, mix(s.bright, m.bright, keep * (1.0 - sink))); s.dark = min(s.dark, mix(s.dark, m.dark, keep));
+            float late = max(min(is.b, was.b) - 0.1 * is.g - 6.0 * is.g * is.g - 0.003, 0.0) * 18.0; const float most = mix(40.0, 15.0, max(mirror, sat(speed * 8.0))); s.age = min(min(m.age + 1.0, min(mix(most, 1.0, max(turned, sat(fresh * 3.0))), 1.0 / mix(1.0 / most, 0.33, smoothstep(0.0, 0.4, lit.a)))), late > (cloud ? 0.02 : 0.06) ? max((cloud ? 0.12 : 1.0) / late - 1.0, cloud ? 0.0 : 4.0) : most);      // lit: the light has jumped. There the weights are mixed, not the ages: half way between 40 pictures and three is six, not twenty, otherwise the soft edge of a lamp turns into a contour. Everywhere else that would let shelves flicker. late: the gathered picture is behind, in this frame and in the last one: let the new one count more until they agree. Clouds have no grain: when lightning brightens them, they follow at once
+        }
+    }
+    imageStore(iu2d[p.seen_dst], c, uvec4(pack_seen(s))); imageStore(i2d[p.motion_dst], c, vec4(mv, 0.0, 0.0));
+}

@@ -1,0 +1,27 @@
+# The host's PC dies in the middle of it. He starts the game again and opens the same room: what is there already is not sent again, and the rest comes by itself.
+# Played by tools/test_update.py, which makes the game folders of both versions.
+after: Alex 1.3
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait 3.5
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until update == offer 30
+Alex: update yes
+Alex: wait until update_got > 4000000 20
+meet half 0
+Sam:  crash 3
+Sam:  load store 7
+Alex: wait until update_quiet == 1 20
+Alex: print update_line
+Alex: assert update_got > 4000000
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: wait until update == ready 400
+Alex: update restart
+Alex: load store 7
+Alex: assert version == 1.3
+Alex: update back
+Alex: wait until here == 1 30
+meet in 0
+wait 3
+assert players == 2

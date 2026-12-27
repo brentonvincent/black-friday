@@ -1,0 +1,17 @@
+# Six Liquidators run up the ramp to the front doors, seen from the side, 4 seconds: tools/film.sh tests/scripts/film_ramp.txt shots/film_ramp.mp4
+load store 3
+set preset high
+set size 1280x720
+start
+god
+set hud off
+wave 4 prep
+wait .5
+teleport 30 0 -20 180 0
+spawn assault 3 at 6 -.12 50
+spawn looter 3 at 5 -.12 52
+cam 9.2 .8 42.6 92 -5 64
+wait .7
+film FILM 30
+wait 4.2
+film off

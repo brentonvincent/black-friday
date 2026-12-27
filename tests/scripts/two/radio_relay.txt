@@ -1,0 +1,32 @@
+# Two difficult routers: the match goes through a relay, which carries little. The walkie-talkie still works there, at half the sound, and the game keeps its place on the line.
+options: --homes difficult,difficult
+load test 3
+Sam:  host "Radio test" "mop-bucket-27"
+Sam:  set pretend talker 0
+Alex: set pretend talker 1
+Alex: join "Radio test" "mop-bucket-27" wait 100
+wait until players == 2 110
+assert path == relay
+wait 3
+meet ready
+Sam:  hold radio
+wait 12
+Sam:  print path ping loss talk_sent talk_packets
+Alex: print path ping loss heard_0 heard_delay_0 heard_packets_0 heard_lost_0 heard_mended_0 heard_late_0 heard_pitch_0 heard_loud_0 heard_wait_0
+Alex: assert heard_now_0 == 1
+Alex: assert heard_0 > 9
+Alex: assert heard_pitch_0 < 122
+meet said 0
+Sam:  release radio
+wait 1.5
+assert talk_who == 0
+meet other 0
+Alex: hold radio
+wait 6
+Sam:  print path ping loss heard_1 heard_delay_1 heard_packets_1 heard_lost_1 heard_mended_1 heard_late_1 heard_pitch_1 heard_loud_1
+Sam:  assert heard_now_1 == 1
+Sam:  assert heard_1 > 4
+Sam:  assert heard_pitch_1 < 160
+Alex: release radio
+wait 1.5
+assert talk_who == 0

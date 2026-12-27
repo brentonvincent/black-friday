@@ -1,0 +1,14 @@
+#version 460
+// Anti-aliasing, step 0b: how has the light changed since the last frame? Written for every 8 x 8 pixels: brightness as a power of two (r), shift of red and blue (g, b), and how much that is in all (a, 0 = nothing).
+// Steps 1 and 2 change their memory accordingly, see relight() in taa.glsl. So a lamp that jumps on or off changes the whole remembered picture at once and evenly. Without this, new and old light stood side by side on a wall for several frames, in patches with ragged edges.
+// The middle one of nine neighbours counts: light changes in all of them, somebody who walks past or a glint only in a few.
+#include "taa.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+void order(inout vec4 a, inout vec4 b) { vec4 t = min(a, b); b = max(a, b); a = t; }
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy), hi = textureSize(t2d[p.ratio], 0) - 1; if (any(greaterThan(c, hi))) return;
+    vec4 v[9]; for (int k = 0; k < 9; k++) v[k] = FETCH(p.ratio, clamp(c + ivec2(k % 3, k / 3) - 1, ivec2(0), hi));
+    order(v[1], v[2]); order(v[4], v[5]); order(v[7], v[8]); order(v[0], v[1]); order(v[3], v[4]); order(v[6], v[7]); order(v[1], v[2]); order(v[4], v[5]); order(v[7], v[8]);
+    order(v[0], v[3]); order(v[5], v[8]); order(v[4], v[7]); order(v[3], v[6]); order(v[1], v[4]); order(v[2], v[5]); order(v[4], v[7]); order(v[4], v[2]); order(v[6], v[4]); order(v[4], v[2]);
+    imageStore(i2d[p.light_dst], c, v[4]);
+}

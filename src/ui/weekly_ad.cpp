@@ -1,0 +1,47 @@
+// Black Friday - the Weekly Ad: the fixed list of waves, printed like a store flyer. One page per shift of ten waves. Waves nobody has reached yet stay blank.
+#include "ui/menu.h"
+#include "ui/steer.h"
+namespace bf {
+static constexpr Color INK = rgba(0x1B1D1C), GRAY = rgba(0x6B6A62), RED = rgba(0xCF1B1E), PAPER = rgba(0xF1ECDF), LINE = rgba(0x1B1D1C, .22f), SUN = rgba(0xF7C531);
+static TextStyle pr(Font f, f32 size, Color c = INK, int align = -1) { return mt(f, size, c, align, 0); }      // print: no shadows
+
+// Jagged price burst, the classic of every flyer.
+static void burst(UiDrawList& d, vec2 c, f32 r, int teeth, f32 turn, Color k) { for (int i = 0; i < teeth; i++) { f32 a = turn + TAU * i / teeth, b = turn + TAU * (i + 1) / teeth, m = (a + b) * .5f; const vec2 q[4] = {c, c + vec2{std::cos(a), std::sin(a)} * (r * .82f), c + vec2{std::cos(m), std::sin(m)} * r, c + vec2{std::cos(b), std::sin(b)} * (r * .82f)}; poly(d, q, k); } ui_round(d, around(c, r * 1.66f, r * 1.66f), r * .83f, k); }
+static f32 pill(UiDrawList& d, vec2 p, std::string_view s, const char* ic, Color back, Color ink) { TextStyle t = pr(Font::Bold, 15.5f, ink); f32 w = text_w(t, s) + 36; ui_round(d, {p.x, p.y - 13, w, 26}, 3, back); icon(d, ic, around({p.x + 14, p.y}, 17, 17), ink); text_mid(d, t, {p.x + 27, p.y}, s); return w + 7; }
+
+static void offer(MenuState& m, UiDrawList& d, Rect r, int wave, int players, bool reached, bool here) {
+    WaveDef w = wave_def(wave, players); int k = (wave - 1) % WAVES_PER_SHIFT + 1; bool boss = k == 10, dark = w.blackout; Color back = !reached ? rgba(0xE6E0D0) : boss ? RED : dark ? rgba(0x24282A) : rgba(0xFBF8F0), ink = reached && (boss || dark) ? rgba(0xF6F1E4) : INK, soft = reached && (boss || dark) ? rgba(0xF6F1E4, .78f) : GRAY;
+    ui_rect(d, r, back); frame(d, r, 0, 1.2f, LINE); if (here) frame(d, inset(r, -2), 0, 5, SUN); vec2 n{r.x + 40, r.y + 41};
+    if (!reached) { ui_round(d, around(n, 54, 54), 27, rgba(0xCFC8B6)); text_mid(d, pr(Font::Bold, 32, rgba(0xF1ECDF), 0), n, Str("%d", wave)); icon(d, "lock", around({r.x + r.w * .5f, r.y + r.h * .5f - 8}, 46, 46), rgba(0xB9B19C)); text_mid(d, pr(Font::Medium, 18, rgba(0x9A937F), 0), {r.x + r.w * .5f, r.y + r.h * .5f + 42}, "Reach this wave to see it"); return; }
+    burst(d, n, 35, 16, .2f + wave, boss ? SUN : RED); text_mid(d, pr(Font::Bold, wave > 99 ? 26 : 33, boss ? INK : rgba(0xFFFFFF), 0), n, Str("%d", wave)); f32 tx0 = r.x + 86, tw = r.x + r.w - 12 - tx0; f32 most = tw; for (int i = 1; i <= WAVES_PER_SHIFT; i++) most = std::max(most, text_w(pr(Font::Bold, 25, ink), wave_def(i, players).title)); text_fit(d, pr(Font::Bold, 25 * tw / most, ink), {tx0, r.y + 31}, tw, w.title);      // one size for all ten offers
+    TextStyle ht = pr(Font::Regular, 17, soft); auto rows = text_wrap(ht, tw, w.hint); while (rows.size() > (ht.size > 15 ? 2u : 3u) && ht.size > 12) { ht.size -= .5f; rows = text_wrap(ht, tw, w.hint); }      // two lines are free; a long hint gets smaller, then it takes a third one
+    if (rows.size() > 3 && std::find(ui_cut.begin(), ui_cut.end(), w.hint) == ui_cut.end()) ui_cut.emplace_back(w.hint); const bool tall3 = rows.size() > 2; for (size_t i = 0; i < rows.size() && i < 3; i++) text_mid(d, ht, {tx0, r.y + (tall3 ? 53 + i * 16.5f : 56 + i * 20.f)}, rows[i]);
+    // who is on offer, two columns
+    const auto list = wave_lines(w); const int c = (int)list.size();
+    const int cols = c <= 2 ? std::max(c, 1) : c <= 4 ? 2 : c <= 9 ? 3 : 4, rowsn = (c + cols - 1) / cols; const f32 low = tall3 ? 6.f : 0.f, top = r.y + 90 + low, tall = ((w.blackout || w.brownouts || w.saboteurs ? 168.f : 196.f) - low) / rowsn, cw = (r.w - 20) / cols, is = rowsn == 1 ? (cols == 1 ? 88.f : 74.f) : cols == 2 ? 48.f : cols == 3 && rowsn < 3 ? 40.f : 32.f, ns = rowsn == 1 ? 36.f : cols == 2 ? 28.f : cols == 3 && rowsn < 3 ? 24.f : 20.f;
+    TextStyle who = pr(Font::Medium, rowsn == 1 ? 19.f : 16.5f, soft, 0); bool brief = false; f32 longest = 1; for (int i = 0; i < c; i++) brief |= text_w(who, line_name(list[i])) * .9f > cw - 8; for (int i = 0; i < c; i++) longest = std::max(longest, text_w(who, brief ? brief_name(list[i]) : line_name(list[i]))); who.size *= std::clamp((cw - 8) / longest * .99f, .7f, 1.f);      // one size for all names of an offer
+    for (int i = 0; i < c; i++) {
+        const int row = i / cols, in_row = std::min(cols, c - row * cols); f32 cx = r.x + r.w * .5f + (i % cols - (in_row - 1) * .5f) * cw, cy = top + (row + .5f) * tall; Str q("%d", list[i].n); TextStyle nt = pr(Font::Bold, ns, ink); f32 nw = text_w(nt, q), all = is + ns * .28f + nw, l = cx - all * .5f, ly = cy - (rowsn == 1 ? 14.f : 10.f);
+        icon(d, line_icon(list[i]), around({l + is * .5f, ly}, is, is), ink); text_mid(d, nt, {l + is + ns * .28f, ly}, q); text_fit(d, who, {cx, ly + is * .5f + (rowsn == 1 ? 20.f : 13.f)}, cw - 6, brief ? brief_name(list[i]) : line_name(list[i])); }
+    f32 px = r.x + 12, py = r.y + r.h - 62; if (w.blackout) px += pill(d, {px, py}, w.no_power_s > 0 ? "LONG BLACKOUT" : "BLACKOUT", "bolt", boss ? INK : SUN, boss ? SUN : INK); if (w.brownouts) px += pill(d, {px, py}, w.brownouts > 1 ? "2 BROWNOUTS" : "BROWNOUT", "bulb", rgba(0x0E5A4A), PAPER); if (w.saboteurs) px += pill(d, {px, py}, "SABOTEUR", "toolbox", INK, PAPER);
+    ui_rect(d, {r.x + 12, r.y + r.h - 42, r.w - 24, 1}, fade(ink, .25f)); text_mid(d, pr(Font::Regular, 16.5f, soft), {r.x + 12, r.y + r.h - 21}, "Cleared"); TextStyle price = pr(Font::Bold, 29, boss ? SUN : dark ? rgba(0xA5E64B) : RED, 1); text_mid(d, price, {r.x + r.w - 12, r.y + r.h - 21}, Str("+%s", money_text(w.clear_bonus).c_str())); (void)m;
+}
+
+void weekly_ad(MenuState& m, const Sim* s, const Settings& cfg, const UiInput& in, UiDrawList& d) {
+    bool match = s && s->wave.number > 0 && s->wave.phase != Phase::Lobby; int reached = std::max({1, best_anywhere(cfg), match ? s->wave.number : 1}), now = match ? s->wave.number : 0, last = shift_of(reached); if (m.page < 0) { m.page = shift_of(now ? now : reached); m.page_x = 0; } if (!m.crowd) m.crowd = 2; int players = match ? player_count(*s) : m.crowd;
+    dim_screen(d, 1); f32 W = d.width, sw = std::min(1560.f, W - 120), x = (W - sw) * .5f, y = 50, sh = 902, k = ease_out(m.age / .35f); Group g(d); m.page_x = damp(m.page_x, 0, 14, m.g.dt); soft_box(d, {x + 8, y + 16, sw - 16, sh - 8}, 40, rgba(0, .7f));
+    ui_rect(d, {x, y, sw, sh}, PAPER);
+    Rect top{x, y, sw, 116}; ui_rect(d, top, pal::evergreen); ui_rect(d, {x, y + top.h, sw, 7}, pal::orange); value_center_logo(d, {x + 34, y + 53}, 64, true); TextStyle t = pr(Font::Display, 66, PAPER, 0); t.slant = .16f; text_mid(d, t, {x + sw * .53f, y + 50}, "WEEKLY AD"); text_mid(d, pr(Font::Medium, 19, rgba(0xF3EEE2, .85f), 0), {x + sw * .53f, y + 95}, "The same waves in every store, every time.");
+    { ClipTo clip(d, {x, y + 124, sw, sh - 124}); f32 gx = x + 24 + m.page_x, gy = y + 150, gap = 14, cw = (sw - 48 - 4 * gap) / 5, ch = 336; for (int i = 0; i < 10; i++) { int wave = m.page * 10 + 1 + i; offer(m, d, {gx + (i % 5) * (cw + gap), gy + (i / 5) * (ch + gap), cw, ch}, wave, players, wave <= reached, wave == now); } }
+    grad_h(d, {x + sw * .5f - 60, y, 60, sh}, rgba(0x000000, 0), rgba(0x000000, .11f)); grad_h(d, {x + sw * .5f, y, 40, sh}, rgba(0xffffff, .09f), rgba(0xffffff, 0));      // the fold runs through everything that is printed
+    vec2 b{x + sw - 118, y + 70}; burst(d, b, 92, 22, .1f, RED); text_mid(d, pr(Font::Bold, 38, PAPER, 0), {b.x, b.y - 14}, Str("SHIFT %d", m.page + 1)); text_mid(d, pr(Font::Medium, 21, PAPER, 0), {b.x, b.y + 21}, Str("Waves %d to %d", m.page * 10 + 1, m.page * 10 + 10));
+    text_mid(d, pr(Font::Regular, 16.5f, GRAY), {x + 26, y + sh - 30}, "While supplies last. No refunds, no rain checks. Shifts after the first bring the same waves with more and tougher Liquidators."); barcode(d, {x + sw - 176, y + sh - 44, 150, 28}, rgba(0x1B1D1C, .8f), 77);
+    g.end({W * .5f, y + sh * .5f}, 1, {0, 40 * (1 - k)}, k);
+    f32 fx = 112; bool leave = foot(m, d, fx, "back", "Esc", "Back"); auto arrow = [&](const char* id, f32 cx, const char* label, int step, bool on) { Rect r = around({cx, d.height - 62}, 190, 50); if (button(m.g, ID(id), r, label, Look::Plain, on, {}, 22) && on) { m.page += step; m.page_x = step * 70.f; } };
+    if (last > 0) {
+        arrow("prev", W * .5f - 105, "Previous shift", -1, m.page > 0); arrow("next", W * .5f + 105, "Next shift", 1, m.page < last);
+        if (ui_env().pad) { const f32 py = d.height - 62; const std::string a = key_label(PAD_PREV), b = key_label(PAD_NEXT); key_cap(d, {W * .5f - 200 - 14 - key_cap_w(a, 28) * .5f, py}, a, 28); key_cap(d, {W * .5f + 200 + 14 + key_cap_w(b, 28) * .5f, py}, b, 28); if (const int step = (int)(in.next && m.page < last) - (int)(in.prev && m.page > 0)) { m.page += step; m.page_x = step * 70.f; ui_env().moves++; } } }
+    if (!match) { f32 cx = W - 112 - 4 * 50; text_mid(d, mt(Font::Medium, 21, pal::soft, 1), {cx - 16, d.height - 62}, W < 1600 ? "Players:" : "Numbers for players:"); for (int i = 0; i < 4; i++) { Rect r{cx + i * 50.f, d.height - 85, 46, 46}; auto h = m.g.item(ID("crowd", i), r); bool on = m.crowd == i + 1; ui_round(d, r, 3, on ? rgba(0xE9ECEA) : rgba(0xffffff, .08f + .14f * h.heat)); text_mid(d, mt(Font::Bold, 23, on ? pal::ink : pal::white, 0, on ? 0 : .5f), mid(r), Str("%d", i + 1)); if (h.clicked) m.crowd = i + 1; } }
+    if (leave || in.back) menu_go(m, m.from);
+}
+} // namespace bf

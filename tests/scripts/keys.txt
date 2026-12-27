@@ -1,0 +1,56 @@
+# Own keys and own buttons, the whole way: changed on the pages with mouse and controller, then used in a match.
+#     tools/gpu.sh light build/<role>/blackfriday --script tests/scripts/keys.txt --net internet=off
+load store 1
+menu settings
+wait .5
+# the tab CONTROLS, then the first place of "Fire" and the P
+click 455 176
+wait .3
+click 867 752
+press P
+wait .3
+# its second place: the side button of the mouse
+click 1091 752
+press mouse4
+wait .3
+# a key that is taken: "Move forward" gets the S, "Move back" the W
+click 867 350
+press S
+wait .3
+shot keys_1_changed.png
+# the controller: A crouches, B jumps
+pad on
+click 635 176
+wait .3
+click 985 680
+wait .3
+shot keys_2_choose.png
+click 1420 526
+wait .3
+shot keys_3_buttons.png
+menu none
+start
+wait 1
+assert ammo == 15
+# the old button of the mouse does nothing any more, the P and the side button fire
+press mouse1
+wait .3
+assert ammo == 15
+press P
+wait .3
+assert ammo == 14
+press mouse4
+wait .3
+assert ammo == 13
+# A crouches, B jumps
+assert stance == Stand
+pad press a
+wait .4
+assert stance == Crouch
+pad press b
+wait .1
+assert grounded == 0
+wait 1
+assert stance == Stand
+shot keys_4_match.png
+print ammo z stance

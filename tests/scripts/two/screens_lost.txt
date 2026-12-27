@@ -1,0 +1,34 @@
+# Alex has found the public room in the list. Sam's PC dies in the middle of the match: Alex reads it, Sam opens the room again, and Alex is back in it with one key.
+load store 7
+menu main
+wait .5
+Sam:  host "Sam's store" public
+Alex: click 900 936
+Alex: wait until rooms == 1 20
+Alex: wait .5
+Alex: shot 1_list
+Alex: click 600 284
+wait until players == 2 30
+Alex: wait .3
+Alex: assert room == "Sam's store"
+Alex: assert password == none
+Sam:  wait 1
+Sam:  start
+wait until phase == Prep 20
+wait 1
+meet playing
+Sam:  crash 1
+Alex: wait until mode == none 60
+Alex: wait .5
+Alex: assert screen == join
+Alex: print error
+Alex: shot 2_lost
+Sam:  load store 7
+Sam:  host "Sam's store" public
+Sam:  wait 3
+meet again
+Alex: press Return
+wait until players == 2 40
+Alex: wait .5
+Alex: assert screen == lobby
+Alex: shot 3_back

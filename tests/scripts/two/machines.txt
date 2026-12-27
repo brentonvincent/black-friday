@@ -1,0 +1,56 @@
+# The sentry gun and the tank on two screens and a bad line: the guest puts his sentry gun down and both see it fire, then the tank of wave 15 drives in, shoots, burns, bursts and lies there as a wreck, for both at the same place.
+options: --delay 60 --jitter 15 --loss 2 --size 1280x720
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 30
+Sam:  start
+wait until phase == Prep 20
+meet begun 0
+Sam:  god all
+Sam:  player 1 give sentries 1
+Sam:  teleport 1.5 0 27.5 0 0
+Sam:  player 1 teleport -2.5 0 27 0 0
+meet placed 1
+Alex: press sentry
+wait 2.6
+watch EnemyShot SentryEmpty
+Sam:  spawn looter 3 at -2 0 12
+wait .7
+cam sentry 2.6 1.1
+shot guards 0
+wait 2
+cam off
+meet guarded 1
+Sam:  kill looter
+Sam:  wave 15
+wait until phase == Fight 15
+Sam:  teleport -14 0 62 250 0
+Sam:  player 1 teleport -11 0 61 250 0
+watch TankShot VehicleDown Explosion
+wait until count.Tank >= 1 60
+wait 7
+look tank
+shot drives
+wait until seen.TankShot >= 1 60
+wait .05
+cam tank 11 2.2
+shot fires 0
+cam off
+Sam:  kill assault
+Sam:  kill riot
+Sam:  kill dog
+Sam:  kill heavy
+Sam:  kill specialist
+meet before 1
+wait .6
+Sam:  kill tank
+wait until seen.VehicleDown >= 1 20
+wait .7
+cam tank 10 2.4
+shot burns 0
+wait 5
+cam tank 10 2.6
+shot wreck
+print count.Tank count.Sentry vram_mb gpu_ms cpu_ms ping loss
+meet end 1

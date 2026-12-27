@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Black Friday
+Comment=Hold the Value Center until sunrise, alone or together
+Exec="@DIR@/play.sh"
+Path=@DIR@
+Icon=blackfriday
+Terminal=false
+Categories=Game;ActionGame;Shooter;
+StartupWMClass=blackfriday
+PrefersNonDefaultGPU=true

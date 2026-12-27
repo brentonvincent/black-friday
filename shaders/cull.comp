@@ -1,0 +1,40 @@
+#version 460
+// Decides what gets drawn: one invocation per instance, writes indirect draw commands per bucket.
+// phase 0: map things that were visible last frame (frustum only). phase 1: everything against the depth pyramid built from phase 0. phase 2: a flashlight's view.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+PUSH(PushCull)
+const uint STAT_TRIS = VIEW_COUNT * BUCKET_COUNT, STAT_INST = STAT_TRIS + VIEW_COUNT;
+bool hidden_by_depth(GpuInst i, GpuMesh m) {
+    vec2 a = vec2(1e9), b = vec2(-1e9); float zn = 0.0;
+    for (int k = 0; k < 8; k++) { vec3 c = vec3((k & 1) != 0 ? m.hi.x : m.lo.x, (k & 2) != 0 ? m.hi.y : m.lo.y, (k & 4) != 0 ? m.hi.z : m.lo.z); vec4 h = G.vp * vec4(xf_point(i.r0, i.r1, i.r2, c), 1.0); if (h.w < G.znear * 1.01) return false; vec3 q = h.xyz / h.w; a = min(a, q.xy); b = max(b, q.xy); zn = max(zn, q.z); }
+    a = sat(a * 0.5 + 0.5); b = sat(b * 0.5 + 0.5); vec2 s = (b - a) * p.hzb_size; float lod = clamp(ceil(log2(max(max(s.x, s.y), 1.0))), 0.0, p.hzb_mips - 1.0);
+    return zn < TEXL(G.tex_hzb, SMP_MIN, (a + b) * 0.5, lod).r;         // one fetch: the sampler returns the farthest of the 2x2 texels around the middle
+}
+void main() {
+    uint n = gl_GlobalInvocationID.x; if (n >= p.count) return;
+    uint id = p.first + n; GpuInst i = G.inst.v[id]; bool map_thing = id < G.map_count;
+    if (map_thing && (G.hidden.v[id >> 5] >> (id & 31u) & 1u) != 0u) { if (p.phase == 1u) p.visible.v[id] = 0u; return; }
+    if (p.phase == 0u && p.visible.v[id] == 0u) return;
+    if (p.phase == 2u) { if ((i.flags & (IF_NO_SHADOW | IF_VIEWMODEL | IF_BLEND)) != 0u) return; } else if ((i.flags & (IF_VIEWMODEL | IF_BLEND | IF_ONLY_REFLECT_SHADOW)) != 0u) return;
+    GpuView v = G.views.v[p.view]; if (p.phase == 2u && (i.flags & v.skip_flags) != 0u) return;      // your own torch is in your own hand: your body never blocks it
+    bool vis = true; for (int k = 0; k < 5; k++) vis = vis && dot(v.planes[k].xyz, i.center) + v.planes[k].w > -i.radius;
+    GpuMesh m = G.meshes.v[i.mesh]; bool drawn = p.phase == 1u && map_thing && p.visible.v[id] != 0u;
+    if (vis) {                                              // distance from the eye to the box around the object, in its own space
+        vec3 c0 = vec3(i.r0.x, i.r1.x, i.r2.x), c1 = vec3(i.r0.y, i.r1.y, i.r2.y), c2 = vec3(i.r0.z, i.r1.z, i.r2.z), s2 = max(vec3(dot(c0, c0), dot(c1, c1), dot(c2, c2)), vec3(1e-12)), d = v.origin - vec3(i.r0.w, i.r1.w, i.r2.w);
+        vec3 l = vec3(dot(c0, d), dot(c1, d), dot(c2, d)) / s2, q = max(max(m.lo - l, l - m.hi), 0.0) * sqrt(s2); float dist = length(q) * v.lod_scale;
+        if (i.radius < dist * (p.phase == 2u ? 0.004 : 0.0011)) vis = false;        // smaller than about one pixel
+        if (vis && p.phase == 1u) vis = !hidden_by_depth(i, m);
+        if (vis && !drawn) {
+            uint lod = v.force_lod != NONE ? v.force_lod : i.lod; if (lod == NONE) { lod = 0u; while (lod + 1u < min(m.lod_count, MAX_LODS) && dist >= G.lods.v[m.first_lod + lod].max_dist) lod++; } GpuLod L = G.lods.v[m.first_lod + min(lod, m.lod_count - 1u)]; uint tris = 0u;
+            for (uint k = 0u; k < min(L.sub_count, MAX_SUBS); k++) {
+                GpuSub s = G.subs.v[L.first_sub + k]; uint mask = s.mask_bit < 32u ? i.sub_mask_lo : i.sub_mask_hi; if ((mask >> (s.mask_bit & 31u) & 1u) == 0u) continue;
+                uint mf = G.mats.v[s.material].flags; if ((mf & MF_SEE_THROUGH) != 0u) continue;
+                uint b = ((mf & MF_MASK) != 0u ? BUCKET_MASK : BUCKET_OPAQUE) + (((mf & MF_TWO_SIDED) != 0u || (i.flags & IF_MIRRORED) != 0u) ? 1u : 0u), slot = atomicAdd(p.counts.v[p.view * BUCKET_COUNT + b], 1u); if (slot >= v.max_draws[b]) continue;
+                slot += v.first_draw[b]; p.cmds.v[slot] = GpuDrawCmd(s.index_count, 1u, s.first_index, s.vertex_offset + i.skin_delta, slot); p.draws.v[slot] = GpuDraw(id, s.material); tris += s.index_count / 3u;
+            }
+            atomicAdd(p.counts.v[STAT_TRIS + p.view], tris); atomicAdd(p.counts.v[STAT_INST + p.view], 1u);
+        }
+    }
+    if (p.phase == 1u && map_thing) p.visible.v[id] = vis ? 1u : 0u;
+}

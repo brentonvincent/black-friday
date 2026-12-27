@@ -1,0 +1,164 @@
+# The seven display styles in the same four moments, to be laid side by side: the break before a wave, a fight, hurt with a friend on the floor, and the parking lot with a tank and a helicopter.
+# Do not `freeze` here: the display lives on the time of the world, frozen it neither fades in nor out.
+load store 7
+start
+wait until phase == Prep 20
+god
+give assembly_required reddot
+give frags 3
+give claymores
+give sentry
+give medkit
+give plates 2
+money 3400
+look 26 0
+friend ahead 3.4
+look 8 0
+measure 6                    # the name of the place at the top left goes away
+wave 5 prep
+wait .5
+set hud_style corners
+wait .5
+shot shots/displays/break_corners.png
+set hud_style line
+wait .5
+shot shots/displays/break_line.png
+set hud_style gun
+wait .5
+shot shots/displays/break_gun.png
+set hud_style crosshair
+wait .5
+shot shots/displays/break_crosshair.png
+set hud_style tags
+wait .5
+shot shots/displays/break_tags.png
+set hud_style corner
+wait .5
+shot shots/displays/break_corner.png
+set hud_style everything
+wait .5
+shot shots/displays/break_everything.png
+wave 8
+wait 3
+look 37 0
+friend ahead 3.4
+look 8 0
+spawn heavy 1 ahead 12
+spawn assault 2 ahead 9
+wait .6
+set hud_style corners
+wait .3
+look enemy body
+wait .1
+press fire
+wait .05
+shot shots/displays/fight_corners.png
+set hud_style line
+wait .3
+look enemy body
+wait .1
+press fire
+wait .05
+shot shots/displays/fight_line.png
+set hud_style gun
+wait .3
+look enemy body
+wait .1
+press fire
+wait .05
+shot shots/displays/fight_gun.png
+set hud_style crosshair
+wait .3
+look enemy body
+wait .1
+press fire
+wait .05
+shot shots/displays/fight_crosshair.png
+set hud_style tags
+wait .3
+look enemy body
+wait .1
+press fire
+wait .05
+shot shots/displays/fight_tags.png
+set hud_style corner
+wait .3
+look enemy body
+wait .1
+press fire
+wait .05
+shot shots/displays/fight_corner.png
+set hud_style everything
+wait .3
+look enemy body
+wait .1
+press fire
+wait .05
+shot shots/displays/fight_everything.png
+kill all
+wave 7
+wait 2
+look 26 0
+friend ahead 3.4 down
+look 8 -6
+god off
+spawn looter 2 ahead 11
+wait .6
+set hud_style corners
+give health 38
+wait .5
+shot shots/displays/hurt_corners.png
+set hud_style line
+give health 38
+wait .5
+shot shots/displays/hurt_line.png
+set hud_style gun
+give health 38
+wait .5
+shot shots/displays/hurt_gun.png
+set hud_style crosshair
+give health 38
+wait .5
+shot shots/displays/hurt_crosshair.png
+set hud_style tags
+give health 38
+wait .5
+shot shots/displays/hurt_tags.png
+set hud_style corner
+give health 38
+wait .5
+shot shots/displays/hurt_corner.png
+set hud_style everything
+give health 38
+wait .5
+shot shots/displays/hurt_everything.png
+god
+kill all
+wave 6
+wait 1
+teleport 0 0 44 180 4
+spawn tank 1 ahead 30
+spawn attackheli 1 ahead 45
+wait 5
+set hud_style corners
+wait .5
+shot shots/displays/machines_corners.png
+set hud_style line
+wait .5
+shot shots/displays/machines_line.png
+set hud_style gun
+wait .5
+shot shots/displays/machines_gun.png
+set hud_style crosshair
+wait .5
+shot shots/displays/machines_crosshair.png
+set hud_style tags
+wait .5
+shot shots/displays/machines_tags.png
+set hud_style corner
+wait .5
+shot shots/displays/machines_corner.png
+set hud_style everything
+wait .5
+shot shots/displays/machines_everything.png
+print count.Tank count.AttackHeli enemies

@@ -1,0 +1,59 @@
+# Ropes, helicopter, gunship, mortar and airstrike: shots/air_*.png
+load store 1
+start
+god
+set hud off
+set auto_light off
+wave 7
+teleport center
+wait until seen.RopeDrop >= 1 60
+wait 0.8
+cam paratrooper 7 1.5
+shot air_rope_high.png
+wait 1.6
+cam paratrooper 4.5 1.6
+shot air_rope_low.png
+cam off
+kill
+wave 2 prep
+teleport 0 0 47 0 14
+give gunship
+spawn looter 3 at 6 0 44
+press callin_q
+# it needs a few seconds to arrive; ten seconds after the call it passes in front of the moon
+wait 9.3
+cam 14 1.7 58 32 24 62
+shot air_gunship.png
+wait 1.2
+shot air_gunship2.png
+cam off
+wait 25
+# mortar: stand on the lot, aim at the ground 13 m ahead, press the call-in and confirm with fire
+teleport 0 -0.12 47 0 -7
+give mortar
+press callin_q
+wait 0.4
+shot air_mortar_mark.png
+press fire
+wait until seen.MortarFall >= 1
+wait 0.45
+shot air_mortar_ring.png
+wait until seen.Explosion >= 1
+wait 0.05
+shot air_mortar_hit.png
+wait 5
+# airstrike along the same line: the jets come from behind the player (2.0 s after the call), the bombs walk from the lot to the front doors (2.6 to 3.9 s)
+teleport 0 -0.12 47 0 -7
+give airstrike
+press callin_q
+wait 0.3
+press fire
+wait 1.6
+look 180 25
+wait 0.42
+shot air_strike_jets.png
+cam 25 3.2 60 52 2 66
+wait 0.75
+shot air_strike_hit.png
+wait 0.42
+shot air_strike_hit2.png

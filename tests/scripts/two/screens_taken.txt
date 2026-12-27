@@ -1,0 +1,39 @@
+# The room that Alex wants to open is open already, at Sam's. The game asks, and one key takes Alex into it. Then he looks for another name instead.
+load store 7
+menu main
+wait .5
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait 4
+meet open
+Alex: click 656 936
+Alex: wait .4
+Alex: text Black Friday room: sams store, password: Mop Bucket 27
+Alex: wait .2
+Alex: press Return
+Alex: wait until taken == 1 20
+Alex: wait .5
+Alex: shot 1_taken
+Alex: press Return
+wait until players == 2 30
+Alex: wait .5
+Alex: assert screen == lobby
+Alex: assert mode == guest
+Alex: assert room == "Sam's store"
+Alex: assert password == mop-bucket-27
+Alex: shot 2_in
+Alex: leave
+Sam:  wait until players == 1 10
+meet left
+Alex: click 656 936
+Alex: wait .4
+Alex: text Black Friday room: sams store, password: Mop Bucket 27
+Alex: wait .2
+Alex: press Return
+Alex: wait until taken == 1 20
+Alex: wait .3
+Alex: press Right
+Alex: press Return
+Alex: wait .3
+Alex: assert screen == host
+Alex: assert mode == none
+Alex: shot 3_another_name

@@ -1,0 +1,22 @@
+#version 460
+// Which lamps reach which block of the view: 16 x 9 screen tiles, 24 depth slices, one bit per lamp.
+#include "common.glsl"
+layout(local_size_x = 4, local_size_y = 3, local_size_z = 4) in;
+PUSH(PushCull)
+float slice_z(uint k) { return k == 0u ? 0.0 : CLUSTER_NEAR * pow(CLUSTER_FAR / CLUSTER_NEAR, float(k - 1u) / float(CLUSTER_Z - 1)); }
+void main() {
+    uvec3 c = gl_GlobalInvocationID; if (c.x >= CLUSTER_X || c.y >= CLUSTER_Y || c.z >= CLUSTER_Z) return;
+    vec2 a = vec2(c.xy) / vec2(CLUSTER_X, CLUSTER_Y) * 2.0 - 1.0, b = vec2(c.xy + 1u) / vec2(CLUSTER_X, CLUSTER_Y) * 2.0 - 1.0, k = vec2(1.0 / G.proj_x, -1.0 / G.proj_y); float z0 = slice_z(c.z), z1 = c.z == CLUSTER_Z - 1u ? 1000.0 : slice_z(c.z + 1u);
+    vec2 p0 = a * k * z0, p1 = b * k * z0, p2 = a * k * z1, p3 = b * k * z1; vec3 lo = vec3(min(min(p0, p1), min(p2, p3)), -z1), hi = vec3(max(max(p0, p1), max(p2, p3)), -z0), mid = (lo + hi) * 0.5; float r = length(hi - mid);
+    GpuCluster o; for (int w = 0; w < LIGHT_WORDS; w++) o.mask[w] = 0u;
+    if (c.x == 0u || c.y == 0u || c.x == CLUSTER_X - 1u || c.y == CLUSTER_Y - 1u || c.z == 0u) { lo -= 0.6; hi += 0.6; }      // border tiles also serve the first-person gun, whose field of view can be wider
+    for (uint i = 0u; i < min(G.light_count, uint(MAX_LIGHTS)); i++) {
+        GpuLight L = G.lights.v[i]; vec3 q = (G.view * vec4(L.pos, 1.0)).xyz, d = max(max(lo - q, q - hi), 0.0); if (dot(d, d) > L.radius * L.radius) continue;
+        if ((L.flags & (LF_SPOT | LF_RECT)) != 0u) {
+            vec3 dir = mat3(G.view) * L.dir, v = mid - q; float along = dot(v, dir); if (along < -r) continue;
+            if ((L.flags & LF_SPOT) != 0u && L.cos_outer > 0.0) { float s = sqrt(max(1.0 - L.cos_outer * L.cos_outer, 0.0)), away = L.cos_outer * sqrt(max(dot(v, v) - along * along, 0.0)) - along * s; if (away > r) continue; }
+        }
+        o.mask[i >> 5] |= 1u << (i & 31u);
+    }
+    RwClusterBuf(G.clusters).v[(c.z * CLUSTER_Y + c.y) * CLUSTER_X + c.x] = o;
+}

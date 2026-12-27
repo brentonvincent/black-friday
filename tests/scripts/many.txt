@@ -1,0 +1,53 @@
+# The host allows several of everything: sentry guns, drones and dogs around one player, the counter that shows "x of y", and the settings page. Pictures: shots/many_*.png
+load store 5
+set most_turrets 4
+set most_drones 3
+set most_dogs 4
+set most_grenades 9
+set most_smokes 6
+set most_claymores 6
+start
+wave 8 prep
+wait .5
+teleport 19.5 0 24.5 0 2
+god
+spawn drone 3 at 19.5 0 22.8 ally
+spawn robodog 4 at 19.0 0 22.4 ally
+give sentries 4
+teleport 17.4 0 21.6 0 0
+press sentry
+wait 1.6
+teleport 19.0 0 21.0 0 0
+press sentry
+wait 1.6
+teleport 20.6 0 21.0 0 0
+press sentry
+wait 1.6
+teleport 22.2 0 21.6 0 0
+press sentry
+wait 1.6
+teleport 19.7 0 25.2 0 0
+give frags
+give smokes
+give claymores
+assert frags == 9
+assert smokes == 6
+assert drones == 3
+assert dogs == 4
+assert turrets == 4
+wait 3
+spawn assault 5 at 19.3 0 5.0
+wait 1.1
+shot shots/many_1_around.png
+wait .6
+cam 24.6 3.3 27.6 47 -17 62
+shot shots/many_2_from_outside.png
+cam off
+give smokes 5
+give frags 7
+give sentries 3
+teleport gun_laptop 1.1
+wait .6
+press use
+wait .9
+shot shots/many_3_counter.png

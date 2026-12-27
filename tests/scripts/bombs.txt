@@ -1,0 +1,52 @@
+# Kamikaze drones, bombs on the other classes, a grenade that sticks to somebody, and our own smoke. Pictures: shots/bombs_*.png
+load store 5
+start
+god
+wave 9 prep
+wait .5
+teleport 19.5 0 23.5 0 4
+set hud off
+spawn kamikaze 1 at 19.0 0 12.5
+wait .5
+cam kamikaze 1.5 .5
+shot shots/bombs_1_kamikaze.png
+cam off
+look kamikaze
+wait until locked == 1 6
+wait until diving == 1 4
+wait .25
+look kamikaze
+shot shots/bombs_2_dives.png
+wait until diving == 0 4
+wait .10
+set hud on
+shot shots/bombs_3_hits.png
+wait 1
+teleport 19.5 0 20.5 0 -8
+spawn dog 1 at 18.4 0 15.0 bomb
+spawn juggernaut 1 at 20.6 0 14.0 bomb
+spawn robodog 1 at 19.6 0 16.4 bomb
+wait .1
+kill robodog
+kill dog
+kill juggernaut
+wait .2
+assert beeping == 3
+wait 1.7
+set hud off
+wait until lamp == 1 3
+shot shots/bombs_4_beep.png
+wait until beeping == 0 8
+wait 2
+set hud on
+teleport 19.5 0 22.5 0 0
+give smoke 3
+assert smokes == 3
+hold smoke
+wait .5
+shot shots/bombs_5_in_hand.png
+release smoke
+wait until smokes == 2 2
+wait until clouds == 1 4
+wait 2.5
+shot shots/bombs_6_smoke.png

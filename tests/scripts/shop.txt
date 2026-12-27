@@ -1,0 +1,22 @@
+# Money, terminals, refusals.
+load store 1
+start
+wave 1 prep
+money 100
+teleport gun_laptop
+buy assembly_required
+assert weapon1 == Empty
+money 20000
+buy assembly_required
+assert weapon1 == assembly_required
+assert money < 20000
+print weapon1 money ammo reserve prompt
+buy frag
+buy frag
+assert money < 17700
+assert frags == 4
+buy red_dot
+teleport tech_laptop
+teleport armor_counter
+buy armor_plate
+print frags money prompt

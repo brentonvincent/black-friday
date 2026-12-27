@@ -1,0 +1,19 @@
+# A copy that the players have meets a newer version that somebody else has signed: it takes nothing of it, not even after a click.
+# Only for a finished game with the real key: tools/test_update.py build/<role> --old <the BlackFriday folder of a package>. The newer version is made by that test and signed with the key of the tests.
+after: Alex 1.2
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait 3.5
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until update == failed 60
+Alex: print update_title
+Alex: print update_text
+Alex: assert update_title == "Their version is not signed by the makers of the game, so nothing is taken from it."
+Alex: update no
+Alex: assert update == none
+Alex: assert mode == none
+Alex: wait 2
+meet read 0
+Sam:  assert players == 1
+Sam:  assert giving == none

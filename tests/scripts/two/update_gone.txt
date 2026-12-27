@@ -1,0 +1,21 @@
+# The host closes the game in the middle of it: Alex reads why, and his game is what it was.
+# Played by tools/test_update.py, which makes the game folders of both versions.
+after: Alex 1.2
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait 3.5
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until update == offer 30
+Alex: update yes
+Alex: wait until update_got > 2000000 20
+meet half 0
+Sam:  leave
+Alex: wait until update == failed 20
+Alex: print update_title
+Alex: print update_text
+Alex: update no
+Alex: assert update == none
+Alex: assert mode == none
+Alex: wait 2
+meet gone 0

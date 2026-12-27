@@ -1,0 +1,31 @@
+#version 460
+// Anti-aliasing, step 0: average brightness (r), contrast (g) and middle brightness (a) of every 8 x 8 pixels, as the eye sees them. Compared with that of the last frame it tells whether the light has changed (a muzzle flash, a lamp that flickers, the beam of a torch), which single pixels cannot tell from jitter.
+// a is the mean of the middle 8 of 16 samples: a glint or a line thinner than a pixel, which only some frames hit, fills four of them at most and falls out. In fine stripes a jumps and the average stays. A change of the light moves both.
+// b: how far the picture that was gathered over the last frames is off here. A soft shadow that has gone with the foot that threw it is far weaker than the grain of the floor: only the average of many pixels shows that it still hangs on.
+// Second picture: by how much the light has changed since the last frame, for taa_light.comp. Less than 4 %, or less than the grain of the 16 samples can prove, counts as nothing: a shimmer is what the average is there to calm down.
+// Only brightness is a factor, the rest is a shift. In the light of a green lamp there is next to no red: a factor for red made single red specks grow from frame to frame.
+#include "taa.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+float middle(float v[16]) { float s = 0.0; for (int i = 0; i < 16; i++) { int rank = 0; for (int k = 0; k < 16; k++) rank += v[k] < v[i] || (v[k] == v[i] && k < i) ? 1 : 0; if (rank >= 4 && rank < 12) s += v[i]; } return s / 8.0; }
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy); vec2 o = vec2(c) * 8.0 + G.jitter, top = G.res - 0.5; if (any(greaterThanEqual(vec2(c) * 8.0, G.res))) return; float s = 0.0, h = 0.0, q = 0.0, now[16], was[16]; vec3 mn = vec3(0.0);
+    ivec2 mid_px = min(ivec2(c * 8 + 4), ivec2(G.res) - 1); bool old = p.first == 0u; vec2 back = (vec2(c) * 8.0 + 1.0) * G.inv_res;
+    if (FETCH(G.tex_depth, mid_px).r > 0.0) back -= FETCH(G.tex_velocity, mid_px).rg;
+    else { vec4 a = G.inv_vp * vec4((vec2(mid_px) + 0.5) * G.inv_res * 2.0 - 1.0, 1e-4, 1.0), h = G.prev_vp_nj * vec4(a.xyz / a.w - G.cam, 0.0); old = old && h.w > 0.0; if (old) back += h.xy / h.w * 0.5 + 0.5 - (vec2(mid_px) + 0.5) * G.inv_res; }      // clouds: only turning moves them
+    for (int k = 0; k < 16; k++) {
+        vec2 at = vec2(k & 3, k >> 2) * 2.0; vec3 a = TEXL(p.hdr, SMP_CLAMP, clamp(o + at + 1.0, vec2(0.5), top) * G.inv_res, 0.0).rgb, b = old ? TEXL(p.old, SMP_CLAMP, back + at * G.inv_res, 0.0).rgb : a;
+        float t = tone(lum(a)); now[k] = t; s += t; q += t * t; was[k] = tone(lum(b)); h += was[k]; a *= G.exposure.e.value; a /= 1.0 + a; mn += a / 16.0; }
+    // Has the light changed since the last frame? Raw picture against raw picture, never against the gathered one: changing that would come back in the next frame, and small errors would add up to stripes.
+    // In a fence or on full shelves every shift of the samples changes the average of a block or its middle brightness. Light changes both, by more than the contrast in the block could explain, and once, while a fence never rests:
+    // so every block also remembers how restless it has been lately (a of the average colors). That grows in small steps and fades within a quarter of a second, one lamp that jumps does not count much.
+    float mid = middle(now), mean = lum(mn), rough = sqrt(max(q / 16.0 - s * s / 256.0, 0.0)), restless = 0.4 * rough; vec4 lit = vec4(0.0);
+    if (old) {
+        vec2 there = (back * G.res + 3.0) / (8.0 * vec2(textureSize(t2d[p.mean_old], 0))); vec4 m = TEXL(p.mean_old, SMP_CLAMP, there, 0.0); vec3 x = min(mn, vec3(0.8)), y = min(m.rgb, vec3(0.8)); x /= 1.0 - x; y /= 1.0 - y;
+        vec4 b = TEXL(p.small_old, SMP_CLAMP, there, 0.0); float up = s / 16.0 - b.r, up2 = mid - b.a, both = up * up2 > 0.0 ? min(abs(up), abs(up2)) : 0.0, grain = min(rough, b.g);
+        float bright = lum(x) + 0.004, k = clamp(bright / (lum(y) + 0.004), 0.0625, 16.0); vec2 shift = x.rb - y.rb * k; float hue = max(abs(shift.x), abs(shift.y)) / bright, least = 0.3 * grain + 1.5 * m.a;
+        lit = vec4(log2(k), shift, 0.0) * vec2(smoothstep(0.012, 0.04, both - least), smoothstep(0.08, 0.20, hue - 4.0 * least)).xyyy; lit.a = max(abs(lit.x), max(abs(lit.y), abs(lit.z)) / bright);
+        restless = max(m.a * 0.94, min(max(abs(up), 0.25 * hue), m.a + 0.01));
+    }
+    imageStore(i2d[p.ratio_dst], c, lit); imageStore(i2d[p.mean_dst], c, vec4(mn, restless));
+    imageStore(i2d[p.small_dst], c, vec4(s / 16.0, rough, old ? min(abs(s - h) / 16.0, abs(mid - middle(was))) : 0.0, mid));
+}

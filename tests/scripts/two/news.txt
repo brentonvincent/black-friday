@@ -1,0 +1,36 @@
+# What the screens say about the others: Alex joins a running match, his line is dead for five seconds, he leaves and comes back.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  start
+Sam:  wait until phase == Prep 15
+Sam:  wave 2 prep
+Sam:  teleport 0 0 4.7
+Sam:  look 0 0
+Alex: join "Sam's store" "mop-bucket-27"
+Alex: wait until phase == Prep 15
+Sam:  wait until players == 2 30
+Sam:  wait .5
+Sam:  assert news has "joined"
+Sam:  shot 1_joined
+meet in
+Alex: cut 5
+Sam:  wait until player1.connected == 0 15
+Sam:  wait 1
+Sam:  assert news has "reconnecting"
+Sam:  shot 2_waiting
+Alex: wait until silent > 3 15
+Alex: assert news has "Connection interrupted"
+Alex: shot 2_interrupted
+Alex: wait until silent < 1 30
+Alex: wait 3
+Alex: assert news == none
+Alex: shot 3_back
+Sam:  wait until player1.connected == 1 30
+Sam:  wait 1
+Sam:  assert news == none
+meet back
+Alex: leave
+Sam:  wait until players == 1 15
+Sam:  wait .5
+Sam:  assert news has "left the game"
+Sam:  shot 4_left

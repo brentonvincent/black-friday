@@ -1,0 +1,33 @@
+# The list of open rooms: a public one and a locked one, each with one click. Then two people open the same room.
+options: --homes normal,normal,same
+load store 7
+Sam:  host "Night shift" public
+Kim:  host "Kim's store" "paper-lamp-42"
+meet both_open
+Alex: wait until rooms == 2 30
+Alex: print rooms
+Alex: join listed "Night shift"
+Alex: assert name == Alex
+Alex: assert room == "Night shift"
+Alex: assert path == Direct
+Sam:  wait until players == 2 20
+Kim:  assert players == 1
+meet in_the_public_room
+Alex: leave
+Sam:  wait until players == 1 15
+Alex: wait until rooms == 2 30
+Alex: join listed "Kim's store" "PAPER LAMP 42"
+Alex: assert room == "Kim's store"
+Kim:  wait until players == 2 20
+meet in_the_locked_room
+Alex: leave
+Kim:  wait until players == 1 15
+meet out_again
+Alex: host "kims store" "paper lamp 42" wait 0
+Alex: wait until taken == 1 15
+Alex: assert screen == lobby
+Kim:  assert taken == 0
+Alex: join "kims store" "paper lamp 42"
+Kim:  wait until players == 2 20
+Kim:  start
+Alex: wait until phase == Prep 15

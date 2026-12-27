@@ -1,0 +1,28 @@
+# Kim comes while Sam and Alex have just lost. She waits with them, then all three play the next match.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+Sam:  wait until players == 2 60
+Alex: wait until players == 2 60
+Sam:  start
+Sam:  wait until phase == Prep 20
+Alex: wait until phase != Lobby 20
+Sam:  wave 2
+Sam:  wait .3
+Sam:  player 1 kill me
+Sam:  kill me
+Sam:  wait until phase == Defeat 60      # they lie there for half a minute first: two kills would get them up
+Alex: wait until phase == Defeat 60
+meet lost 0
+Kim:  join "Sam's store" "mop-bucket-27"
+wait until over == 1 15
+wait 1
+meet all_three 0
+Sam:  start
+wait until phase == Prep 15
+wait 1
+assert players == 3
+assert screen == none
+assert over == 0
+assert money == 500
+meet again 1

@@ -1,0 +1,22 @@
+#version 460
+// Smooths the shadows of moving things: neighbours on the same surface, then an average with the last frames that lets go quickly where the shadow has moved on.
+// src = result of contact.glsl; src2 = last frame (0 = none); dst = this frame.
+#include "common.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+PUSH(PushImage)
+#define Z(q) FETCH(G.tex_half_z, clamp(q, ivec2(0), hi)).r
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy), hi = ivec2(p.size) - 1; if (any(greaterThan(c, hi))) return;
+    ivec2 full = HALF_TO_FULL(c); float z = Z(c); if (z >= 1000.0) { imageStore(i2d[p.dst], c, vec4(0.0)); return; }
+    float l = z - Z(c + ivec2(-1, 0)), r = Z(c + ivec2(1, 0)) - z, u = z - Z(c + ivec2(0, -1)), d = Z(c + ivec2(0, 1)) - z; vec2 slope = vec2(abs(l) < abs(r) ? l : r, abs(u) < abs(d) ? u : d);
+    vec3 n = unpack_normal(FETCH(G.tex_nr, full)); float k = 1.0 / (0.012 * z + 0.01), m1 = 0.0, m2 = 0.0, ws = 0.0, a0 = hash_f(uvec2(c), G.frame) * 6.2832, wide = clamp(0.16 * G.proj_y * p.size.y * 0.5 / z, 2.0, 7.0);      // about 16 cm on the surface
+    for (int i = 0; i < 12; i++) {
+        float a = a0 + float(i) * 2.399963, rr = sqrt((float(i) + 0.3) / 12.0) * wide; vec2 o = vec2(cos(a), sin(a)) * rr; ivec2 q = c + ivec2(round(o)); if (any(lessThan(q, ivec2(0))) || any(greaterThan(q, hi))) continue; o = vec2(q - c);
+        float w = max(1.0 - abs(Z(q) - z - dot(slope, o)) * k, 0.0) * pow(sat(dot(n, unpack_normal(FETCH(G.tex_nr, HALF_TO_FULL(q))))), 8.0), s = FETCH(p.src, q).r; s *= s; m1 += s * w; m2 += s * s * w; ws += w;
+    }
+    float s = FETCH(p.src, c).r; s *= s; m1 += s * 0.5; m2 += s * s * 0.5; ws += 0.5; m1 /= ws; m2 /= ws; float now = m1;
+    if (p.src2 != 0u) {
+        vec2 uv = (vec2(c) + 0.5) * p.inv_size - FETCH(G.tex_velocity, full).rg; if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)))) { float old = TEXL(p.src2, SMP_CLAMP, uv, 0.0).r, dev = sqrt(max(m2 - m1 * m1, 0.0)) * 0.6 + 0.002, fit = clamp(old, m1 - dev, m1 + dev); now = mix(m1, fit, 0.88); }
+    }
+    imageStore(i2d[p.dst], c, vec4(now));
+}

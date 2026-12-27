@@ -1,0 +1,25 @@
+# One friend helps the other up, seen from the side, 7 seconds: tools/film.sh tests/scripts/film_revive.txt shots/film_revive.mp4
+load store 3
+set preset high
+set size 1280x720
+start
+god
+set hud off
+wave 4 prep
+wait .5
+give assembly_required reddot grip
+teleport 14.9 0 17.5 -90 0
+friend ahead 4.6 down light
+press light
+wait 1.2
+cam 18.4 1.1 14.4 192 -10 52
+wait .3
+film FILM 30
+move 0 1 .72
+look at 19.5 0.4 17.5
+hold use
+wait 3.5
+release use
+wait 1.6
+film off
+assert revives == 1

@@ -1,0 +1,15 @@
+# The meeting points themselves: whoever comes first waits, and half-written notes of a copy that has died are not counted as a player.
+options: --leftovers
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 30
+Sam:  start
+wait until phase == Prep 20
+meet both_at_once .3
+Alex: wait .5
+meet alex_is_late .3
+Sam:  wait .5
+meet sam_is_late .3
+meet only_waiting 0
+meet once_more

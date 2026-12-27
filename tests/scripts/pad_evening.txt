@@ -1,0 +1,275 @@
+# A whole evening from the sofa: nothing but the controller, from the title page to the end of a match. Room name and password are typed on our own keyboard, every counter sells something, a setting is changed in the middle of the match.
+# Written by build/scratch/menus/tools/evening.py of the menus (typing takes many presses). Pictures: shots/pad_evening/. Needs the graphics card or tools/soft.sh, like all scripts that go through the menus.
+load store 7
+set name Sam
+menu title
+pad found
+wait 2.5
+shot shots/pad_evening/01_title.png
+# any button leads on, and then the card asks whether the controller should be used
+pad press a
+wait .6
+assert screen == main
+shot shots/pad_evening/02_card.png
+pad press a
+wait .4
+pad press right
+wait .4
+shot shots/pad_evening/03_main.png
+pad press a
+wait .6
+assert screen == host
+shot shots/pad_evening/04_host.png
+# from the big button up to the name of the room
+pad press up
+pad press left
+pad press up
+pad press up
+pad press a
+wait .3
+pad press x 2.2
+pad press lb
+pad press down
+pad press left
+pad press left
+pad press left
+pad press a
+pad press lb
+pad press up
+pad press left
+pad press left
+pad press left
+pad press a
+pad press down
+pad press right
+pad press right
+pad press right
+pad press right
+pad press right
+pad press a
+pad press left
+pad press left
+pad press left
+pad press a
+wait .2
+shot shots/pad_evening/05_name.png
+pad press menu
+wait .3
+assert screen == host
+pad press down
+pad press down
+pad press a
+wait .3
+pad press x 2.6
+pad press a
+pad press right
+pad press right
+pad press right
+pad press right
+pad press a
+pad press left
+pad press left
+pad press left
+pad press a
+pad press down
+pad press left
+pad press left
+pad press left
+pad press left
+pad press a
+wait .2
+shot shots/pad_evening/06_password.png
+pad press menu
+wait .3
+shot shots/pad_evening/07_host_ready.png
+pad press down
+pad press a
+wait until screen == lobby 20
+assert room == Sofa
+assert password == toys
+wait .6
+shot shots/pad_evening/08_lobby.png
+# Start the match has the highlight
+pad press a
+wait until phase == Prep 30
+wait until screen == none 10
+wait 1.5
+shot shots/pad_evening/09_first_break.png
+pad press y .8
+wait until phase == Fight 20
+bot fight
+wait 6
+shot shots/pad_evening/10_wave_1.png
+wait until phase == Prep 240
+bot off
+assert wave == 2
+wait 1
+print money ammo reserve health weapon1 weapon2 frags claymores
+# the break: every counter sells something. The money comes from the script, wave 1 does not pay for all of it
+money 30000
+teleport gun_laptop 1.1
+wait .4
+pad press x .6
+wait .5
+shot shots/pad_evening/11_guns.png
+print money ammo reserve frags claymores
+# all ammo with A, a grenade and a claymore with their own buttons
+pad press a
+wait .3
+assert money < 30000
+pad press rb
+wait .3
+pad press lb
+wait .3
+print money ammo reserve frags claymores
+assert claymores >= 1
+# a gun out of the list
+pad press left
+pad press down
+pad press down
+wait .2
+shot shots/pad_evening/12_gun_list.png
+pad press a
+wait .3
+pad press a
+wait .4
+print weapon1 weapon2 money
+assert weapon2 != Empty
+shot shots/pad_evening/13_bought.png
+pad press b
+wait .5
+assert use >= 0
+money 30000
+teleport tech_laptop 1.1
+wait .4
+pad press x .6
+wait .5
+pad press down
+pad press a
+wait .4
+shot shots/pad_evening/14_support.png
+print callin1 callin2 money
+assert callin1 != None
+assert money < 30000
+pad press b
+wait .4
+money 30000
+teleport armor_counter 1.1
+wait .4
+give health 50
+pad press x .6
+wait .5
+shot shots/pad_evening/15_pharmacy.png
+pad press a
+wait .4
+pad press right
+pad press a
+wait .4
+print money plates medkits health
+assert money < 30000
+pad press b
+wait .4
+money 30000
+teleport tuneup_bench 1.1
+wait .4
+pad press x .6
+wait .5
+pad press down
+pad press a
+wait .5
+shot shots/pad_evening/16_bench.png
+print money tier weapon
+assert money < 30000
+pad press b
+wait .4
+money 30000
+teleport buy_station 1.1
+wait .4
+pad press x .6
+wait .5
+# the ammo is still full from the gun counter, so an armor plate
+pad press down
+pad press a
+wait .4
+shot shots/pad_evening/17_service.png
+print money
+assert money < 30000
+pad press b
+wait .4
+money 30000
+teleport claw_machine 1.1
+wait .4
+pad press x .6
+wait .5
+pad press a
+wait 1
+shot shots/pad_evening/18_claw.png
+assert money < 30000
+wait 6
+pad press b
+wait .4
+money 100
+teleport atm 1.1
+wait .4
+pad press x .6
+wait .5
+shot shots/pad_evening/19_atm.png
+pad press a
+wait .3
+pad press a
+wait .4
+shot shots/pad_evening/20_atm_after.png
+print money weapon1 weapon2
+pad press b
+wait .4
+# the machine with the drinks is no counter: holding the button is enough
+money 3000
+teleport vending 1.1
+wait .4
+pad press x 1.2
+wait .5
+print money drink
+assert drink > 0
+# a setting in the middle of the match: the style of the display, two pages to the right with RB
+pad press menu
+wait .5
+assert screen == pause
+shot shots/pad_evening/21_pause.png
+pad press down
+pad press a
+wait .4
+assert screen == settings
+pad press rb
+pad press rb
+pad press rb
+pad press rb
+wait .3
+pad press down
+pad press right
+pad press right
+wait .4
+shot shots/pad_evening/22_settings.png
+pad press b
+wait .4
+assert screen == pause
+pad press b
+wait .5
+assert screen == none
+shot shots/pad_evening/23_other_style.png
+# leave: down to the last button of the menu, and "Leave" in the question
+pad press menu
+wait .5
+pad press down
+pad press down
+pad press down
+pad press down
+pad press down
+pad press a
+wait .4
+shot shots/pad_evening/24_leave.png
+pad press left
+pad press a
+wait until mode == none 10
+wait .5
+assert screen == main
+shot shots/pad_evening/25_end.png

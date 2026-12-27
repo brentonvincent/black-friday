@@ -1,0 +1,25 @@
+# The walkie-talkie on a bad line, 150 ms one way that vary by 40 ms and 5 % of all packets lost: both understand each other, less than .2 s later than the line itself, and nothing goes on after the key is up.
+options: --delay 150 --jitter 40 --loss 5
+load test 3
+Sam:  host "Radio test" "mop-bucket-27"
+Sam:  set pretend talker 0
+Alex: set pretend talker 1
+meet open 0
+Alex: join "Radio test" "mop-bucket-27" wait 60
+wait until players == 2 60
+wait 2
+meet ready
+hold radio
+wait 12
+print path ping loss heard_0 heard_1 heard_delay_0 heard_delay_1 heard_packets_0 heard_packets_1 heard_lost_0 heard_lost_1 heard_mended_0 heard_mended_1 heard_late_0 heard_late_1 heard_pitch_0 heard_pitch_1
+assert talk_who == 3
+Alex: assert heard_0 > 10
+Alex: assert heard_pitch_0 < 122
+Alex: assert heard_delay_0 < 420
+Sam:  assert heard_1 > 10
+Sam:  assert heard_pitch_1 < 160
+Sam:  assert heard_delay_1 < 420
+meet said 0
+release radio
+wait 2
+assert talk_who == 0

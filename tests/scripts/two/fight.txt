@@ -1,0 +1,28 @@
+# Two scripted players fight a wave, the power goes out in between. Five times both have to see the same.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 30
+Sam:  start
+wait until phase == Prep 20
+meet begun 0
+Sam:  give assembly_required reddot
+Sam:  player 1 give bulk_buy
+Sam:  god all
+Sam:  wave 6
+wait until phase == Fight 15
+bot fight
+meet one 8
+Sam:  blackout
+meet two 4
+meet three 5
+Sam:  blackout off
+meet four 5
+wait until killed >= 1 60
+bot off
+meet fought 0                      # both have seen it, only now may Sam go on
+Sam:  wave 7 prep
+wait until phase == Prep 15
+meet over 2
+assert alive == 0
+print money kills alive killed player0.money player1.money player0.kills player1.kills

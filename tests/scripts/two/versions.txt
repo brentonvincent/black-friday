@@ -1,0 +1,24 @@
+# Two versions of the game: nobody gets in, and both sides read which one is the newer one.
+# tools/two.sh build/<role>/blackfriday tests/scripts/two/versions.txt --own Alex=<another version, see tools/as_version.sh>. Played with two copies of the same version this scene fails, so it is not among those that run by themselves.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait until net_state == hosting 20
+Sam:  wait 3
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until net_state == failed 20
+Alex: assert mode == none
+Alex: print error
+Alex: assert no_retry == 1
+Sam:  wait 1
+Sam:  print status
+Sam:  assert players == 1
+meet told 0
+Sam:  leave
+Sam:  host "Open house" public
+Alex: join "Open house" public wait 0
+Alex: wait until net_state == failed 40
+Alex: print error
+Alex: assert mode == none
+meet end 0
+Sam:  assert players == 1

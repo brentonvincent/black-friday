@@ -1,0 +1,33 @@
+# Pictures of a normal fight between the kiosk and the front doors, through the player's eyes: shots/fight_*.png
+load store 3
+start
+god ammo
+give assembly_required reddot grip
+wave 5
+teleport -3.4 0 6.5 180 0
+spawn looter 2 ahead 8
+spawn assault 2 ahead 12
+wait 0.5
+look looter
+hold aim
+wait 0.4
+look looter
+press fire
+wait 0.05
+shot fight_aim.png
+release aim
+wait 0.35
+look assault
+hold fire
+wait 0.2
+shot fight_hip.png
+release fire
+# a scripted player shoots what he sees: the moment of the first kill, and a little later
+bot hold
+wait until seen.Kill >= 1 8
+shot fight_shooting.png
+wait 1.4
+shot fight_after.png
+bot off
+cam enemy 3.2 1.5
+shot fight_enemy.png

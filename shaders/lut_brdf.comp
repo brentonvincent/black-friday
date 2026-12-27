@@ -1,0 +1,14 @@
+#version 460
+// Start-up table: how much an even white surrounding is reflected, by view angle (x) and roughness (y). r scales f0, g is added.
+#include "common.glsl"
+#include "brdf.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+PUSH(PushImage)
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy); vec2 uv = (vec2(c) + 0.5) * p.inv_size; float nv = max(uv.x, 1e-3), a = max(sq(uv.y), 0.0009); vec3 v = vec3(sqrt(1.0 - nv * nv), 0.0, nv); vec2 sum = vec2(0.0); const uint N = 512u;
+    for (uint i = 0u; i < N; i++) {
+        vec2 x = vec2(float(i) / float(N), float(bitfieldReverse(i)) * 2.3283064365386963e-10); float ph = 2.0 * PI * x.x, ct = sqrt((1.0 - x.y) / (1.0 + (a * a - 1.0) * x.y)), st = sqrt(1.0 - ct * ct); vec3 h = vec3(st * cos(ph), st * sin(ph), ct), l = 2.0 * dot(v, h) * h - v;
+        if (l.z > 0.0) { float vh = sat(dot(v, h)), g = v_smith(nv, l.z, a) * 4.0 * l.z * vh / max(ct, 1e-4), f = pow(1.0 - vh, 5.0); sum += vec2((1.0 - f) * g, f * g); }
+    }
+    imageStore(i2d[p.dst], c, vec4(sum / float(N), 0.0, 1.0));
+}

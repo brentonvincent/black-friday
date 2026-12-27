@@ -1,0 +1,24 @@
+# One circuit fails, its terminal goes dark, the player resets the breaker by holding "use".
+load store 1
+start
+assert circuit0 == On
+wave 1 prep
+blackout 0
+wait 1
+assert circuit0 == Off
+teleport breaker:0
+wait 0.2
+assert prompt != none
+print zone prompt light circuit0
+hold use
+wait 5
+release use
+assert circuit0 == On
+wait 3
+blackout
+wait 1
+assert circuit1 == Off
+assert circuit2 == Off
+assert circuit3 == Off
+assert blackout == 1
+print light

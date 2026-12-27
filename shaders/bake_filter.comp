@@ -1,0 +1,31 @@
+#version 460
+// Work on the finished light. mode 0: smooths bounced light over neighbours on the same surface; 1: adds the light of the lamps; 2: gives texels without a surface, or inside of something, the light of their neighbours.
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "bake_trace.glsl"
+bool good(ivec2 c, out vec4 at) { at = vec4(0.0); if (any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, ivec2(W.atlas)))) return false; at = texelFetch(t2d[W.tex_pos], c, 0); return at.w > 0.5; }
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy) + ivec2(p.x, p.y); vec4 at;
+    if (p.mode == 0u) {
+        uint from[5] = p.round == 0u ? W.ind : W.cur, to[5] = p.round == 0u ? W.cur : W.ind; if (!good(c, at)) return;
+        vec3 n = oct_decode(texelFetch(t2d[W.tex_nrm], c, 0).xy); float size = W.inst.v[uint(at.w) - 1u].texel, ws = 0.0, own = imageLoad(i2d[from[BAKE_DIR]], c).a; vec4 s[5]; for (int k = 0; k < 5; k++) s[k] = vec4(0.0);
+        for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+            ivec2 q = c + ivec2(x, y) * int(p.step_); vec4 b; if (!good(q, b)) continue;
+            vec4 d = imageLoad(i2d[from[BAKE_DIR]], q); if (d.a > 0.25 && own <= 0.25) continue;
+            vec3 v = b.xyz - at.xyz, m = oct_decode(texelFetch(t2d[W.tex_nrm], q, 0).xy); float far = length(vec2(x, y)) * float(p.step_) * size * 1.5 + 0.02, w = exp(-0.5 * dot(vec2(x, y), vec2(x, y)) / 1.4); if (dot(v, v) > far * far) continue;      // next to each other in the atlas, but not in the world
+            w *= exp(-abs(dot(v, n)) / (0.3 * size + 0.002)) * pow(max(dot(n, m), 0.0), 24.0); if (w < 1e-4) continue;
+            ws += w; for (int k = 0; k < 4; k++) s[k] += imageLoad(i2d[from[k]], q) * w; s[BAKE_DIR] += d * w;
+        }
+        for (int k = 0; k < 5; k++) imageStore(i2d[to[k]], c, s[k] / max(ws, 1e-6)); return;
+    }
+    if (p.mode == 1u) {                                     // cur = lamps + bounced light + a little moonlight that finds its way everywhere; a of the direction: 1 = valid
+        if (!good(c, at)) { for (int k = 0; k < 5; k++) imageStore(i2d[W.cur[k]], c, vec4(0.0)); return; }
+        vec3 n = oct_decode(texelFetch(t2d[W.tex_nrm], c, 0).xy); vec4 d = imageLoad(i2d[W.cur[BAKE_DIR]], c); bool ok = d.a <= 0.25; Groups e; for (int k = 0; k < 4; k++) e.g[k] = imageLoad(i2d[W.cur[k]], c) + imageLoad(i2d[W.direct[k]], c);
+        vec3 way = d.xyz + imageLoad(i2d[W.direct[BAKE_DIR]], c).xyz; way /= max(weigh(e), 1e-6);
+        for (int k = 0; k < 4; k++) imageStore(i2d[W.cur[k]], c, ok ? e.g[k] : vec4(0.0)); imageStore(i2d[W.cur[BAKE_DIR]], c, vec4(ok ? way : vec3(0.0), ok ? 1.0 : 0.0)); return;
+    }
+    vec4 mine = imageLoad(i2d[W.cur[BAKE_DIR]], c); if (mine.a > 0.0) return;                                      // mode 2
+    float ws = 0.0; vec4 s[5]; for (int k = 0; k < 5; k++) s[k] = vec4(0.0);
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { ivec2 q = c + ivec2(x, y); if ((x == 0 && y == 0) || any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, ivec2(W.atlas)))) continue; vec4 d = imageLoad(i2d[W.cur[BAKE_DIR]], q); if (d.a < p.shift.x) continue; float w = x == 0 || y == 0 ? 1.0 : 0.7; ws += w; for (int k = 0; k < 4; k++) s[k] += imageLoad(i2d[W.cur[k]], q) * w; s[4] += d * w; }
+    if (ws <= 0.0) return;
+    for (int k = 0; k < 4; k++) imageStore(i2d[W.cur[k]], c, s[k] / ws); imageStore(i2d[W.cur[BAKE_DIR]], c, vec4(s[4].xyz / ws, p.shift.y));      // the mark says in which round it was filled, so that one round never reads its own work
+}

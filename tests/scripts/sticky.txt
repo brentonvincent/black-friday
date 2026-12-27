@@ -1,0 +1,26 @@
+# A grenade sticks to somebody who runs around with it, and to a wall. Pictures: shots/sticky_*.png
+load store 5
+start
+god
+wave 9 prep
+wait .5
+teleport 19.5 0 22.5 0 0
+spawn juggernaut 1 at 19.6 0 14.5
+wait .2
+look juggernaut
+wait .1
+press frag
+wait until stuck_on == 1 3
+set hud off
+cam juggernaut 2.4 1.5
+shot shots/sticky_1_on_him.png
+cam off
+wait until stuck == 0 4
+kill all
+wait .5
+teleport 19.5 0 22.5 90 0
+wait .2
+press frag
+wait until stuck == 1 3
+shot shots/sticky_2_on_a_wall.png
+wait until stuck == 0 4

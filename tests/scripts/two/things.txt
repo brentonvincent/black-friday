@@ -1,0 +1,72 @@
+# What both have around them: a player on the floor who is helped up, a dropped gun, a cart, enemies, the power, the money, a door.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 90
+Sam:  start
+wait until phase == Prep 20
+Sam:  wave 3 prep
+Sam:  teleport -21 0 20.2 90 0
+Sam:  player 1 teleport -24.2 0 20.2 -90
+Sam:  wait 1
+Sam:  kill me
+wait until player0.stance == Downed 15
+Sam:  look 90 10
+shot 01_down together
+Alex: move 0 1 .5
+Alex: look at -21 .4 20.2
+Alex: hold use
+shot 02_helped_up together 1
+wait until player0.stance == Stand 15
+Alex: release all
+assert player1.revives == 1
+assert player0.health > 0
+Sam:  give bulk_buy
+Sam:  player 1 teleport -24.8 0 20.2 -90
+Sam:  player 1 drop assembly_required ahead 1.1
+meet a_gun_is_dropped .4
+Sam:  look at -24 .6 20.2
+Alex: look at -23.8 0 20.2
+shot 03_gun_on_the_floor together
+Alex: hold use
+wait until player1.weapon == assembly_required 15
+Alex: release all
+Alex: look -90 0
+shot 04_gun_taken together .4
+Sam:  teleport -21.6 0 6.9 180 -4
+Sam:  player 1 teleport -17.9 0 11 90
+meet at_the_cart .4
+Alex: look at -19.4 .8 11
+Alex: hold use
+wait until player1.cart >= 0 15
+Alex: look 68 -3
+Alex: move 0 .8
+Sam:  look at -21 .9 10.4
+shot 05_cart together .8
+Alex: release all
+Alex: move 0 0
+Sam:  wave 3 prep
+Sam:  teleport -23 0 20.2 90 0
+Sam:  player 1 teleport -21.4 0 19.8 90
+meet in_the_aisle_again .3
+Sam:  god all
+Sam:  spawn looter 2 at -29.5 0 20.2
+Sam:  spawn assault 1 at -31 0 20.8
+shot 06_enemies together .6
+Sam:  money 1234
+Sam:  player 1 money 4321
+wait until player1.money == 4321 15
+wait until player0.money == 1234 15
+Sam:  blackout
+wait 2
+shot 07_blackout together
+assert enemies == 3
+meet seen 0
+Sam:  kill
+Sam:  blackout off
+Sam:  teleport 44.2 0 6.9 -90 0
+Sam:  player 1 teleport 45.7 0 5.1 -90
+meet at_the_fire_exit .4
+look fire_exit
+Sam:  door fire_exit open
+shot 08_door together 1.3

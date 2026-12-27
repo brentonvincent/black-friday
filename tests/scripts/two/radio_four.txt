@@ -1,0 +1,61 @@
+# Four players on the walkie-talkie: three talk at once and everybody hears the other two, whose name is on the screen is always right, one is muted by one player only, the host leaves in the middle and every microphone closes.
+load test 3
+Sam:  host "Radio test" "mop-bucket-27"
+Sam:  set pretend talker 0
+Alex: set pretend talker 1
+Kim:  set pretend talker 2
+Lee:  set pretend talker 3
+meet open
+Alex: join "Radio test" "mop-bucket-27"
+meet alex_is_in 0
+Kim:  join "Radio test" "mop-bucket-27"
+meet kim_is_in 0
+Lee:  join "Radio test" "mop-bucket-27"
+wait until players == 4 40
+Sam:  start
+wait until phase == Prep 20
+wait .5
+meet ready
+# Alex, Kim and Lee talk at the same time. Lee's microphone is the last to open
+Alex: hold radio
+Kim:  hold radio
+Lee:  hold radio
+wait 6
+print talk_who heard_0 heard_1 heard_2 heard_3 heard_pitch_1 heard_pitch_2 heard_pitch_3 heard_delay_1 heard_delay_2 heard_delay_3 heard_lost_1 heard_lost_2
+assert talk_who == 14
+Sam:  assert mic_opened == 0
+Sam:  assert heard_1 > 4
+Sam:  assert heard_2 > 4
+Sam:  assert heard_3 > 4
+Sam:  assert heard_pitch_1 < 160
+Sam:  assert heard_pitch_2 > 150
+Sam:  assert heard_pitch_2 < 212
+Sam:  assert heard_pitch_3 > 205
+Alex: assert heard_1 == 0
+Alex: assert heard_2 > 4
+Alex: assert heard_3 > 4
+Alex: assert heard_pitch_2 > 150
+Alex: assert heard_pitch_2 < 212
+Alex: assert heard_pitch_3 > 205
+Lee:  assert heard_1 > 4
+Lee:  assert heard_2 > 4
+Lee:  assert heard_pitch_1 < 160
+meet three 0
+# Kim has had enough of Alex. Only she does not hear him any more
+Kim:  set mute 1
+wait 1.5
+Kim:  assert heard_now_1 == 0
+Kim:  assert heard_now_3 == 1
+Sam:  assert heard_now_1 == 1
+Lee:  assert heard_now_1 == 1
+meet leaving 0
+Sam:  leave
+Sam:  wait .5
+Sam:  assert heard_now_1 == 0
+Alex: wait until mode == none 20
+Kim:  wait until mode == none 20
+Lee:  wait until mode == none 20
+wait .5
+assert mic_open == 0
+assert talk_who == 0
+assert talk_here == 0

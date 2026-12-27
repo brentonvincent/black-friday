@@ -1,0 +1,35 @@
+# The automatic flashlight: on by itself in the dark, off in the light, and the player's own choice counts until that changes.
+load store 1
+start
+god
+wave 1 prep
+wait 2
+assert light > 0.45
+assert flashlight == 0
+blackout
+wait 2.5
+assert light < 0.3
+assert flashlight == 1
+press light
+wait 3
+assert flashlight == 0
+blackout off
+wait 9
+assert light > 0.45
+assert flashlight == 0
+press light
+wait 3
+assert flashlight == 1
+blackout
+wait 3
+assert flashlight == 1
+blackout off
+wait 9
+assert flashlight == 0
+set auto_light off
+blackout
+wait 3
+assert flashlight == 0
+press light
+wait 0.2
+assert flashlight == 1

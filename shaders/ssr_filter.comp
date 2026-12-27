@@ -1,0 +1,47 @@
+#version 460
+// Smooths the reflections: nine looks at neighbours on the same surface, then an average with the last frames. The old picture is fetched from where the MIRROR IMAGE was, not from where the
+// surface was, and it is kept only as far as the new neighbourhood allows. Where there is no old picture, or it does not fit (something ran past), eight more looks farther out make up for it.
+// Result: dst = reflected light, already multiplied by how sure we are; dst2 = how sure we are, the mean distance of what is reflected, and how much that varies: lamp_seen() in lamps.glsl tells from the last two which share of a lamp is hidden.
+// Dull things (roughness above 0.62) have no mirror image. They are marked with distance 0 and left out of every average, otherwise the mirror image of the floor fades out around each piece of paper that lies on it.
+// src, src2 = result of ssr.comp or rt_reflect.comp; u0, u1 = result of the last frame (u0 = 0: there is none).
+#include "common.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+PUSH(PushImage)
+#include "lobe.glsl"
+vec3 squash(vec3 c) { return c / (1.0 + max3(c)); } vec3 unsquash(vec3 c) { return c / max(1.0 - max3(c), 1e-3); }       // average in a tone-mapped space: one bright hit does not outshine its neighbours
+struct Sum { vec4 m1, m2; vec3 top; float w, away, away2; };
+void look(inout Sum s, ivec2 q, vec3 n, float z, float much) {
+    q = clamp(q, ivec2(0), ivec2(p.size) - 1); vec2 i = FETCH(p.src2, q).rg; vec4 v = vec4(squash(FETCH(p.src, q).rgb), 1.0), nq = FETCH(G.tex_nr, refl_pixel(q));
+    float w = nq.b > 0.62 ? 0.0 : exp(-abs(refl_z(q) - z) / (0.03 * z + 0.01)) * pow(sat(dot(n, unpack_normal(nq))), 32.0) * much + 1e-5; if (i.r * w > 1e-3) s.top = max(s.top, v.rgb);
+    v *= i.r; s.m1 += v * w; s.m2 += v * v * w; s.away += i.g * i.r * w; s.away2 += i.g * i.g * i.r * w; s.w += w;
+}
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy), hi = ivec2(p.size) - 1; if (any(greaterThan(c, hi))) return;
+    ivec2 full = refl_pixel(c); float z = refl_z(c); vec4 nr = FETCH(G.tex_nr, full); if (nr.b > 0.62 || z >= 1000.0) { imageStore(i2d[p.dst], c, vec4(0.0)); imageStore(i2d[p.dst2], c, vec4(0.0)); return; }
+    vec3 n = unpack_normal(nr); Sum s = Sum(vec4(0.0), vec4(0.0), vec3(0.0), 0.0, 0.0, 0.0); float wide = (nr.b > 0.12 ? 1.9 : 1.0) * (REFL_BIG ? 1.6 : 1.0), a0 = hash_f(uvec2(c), G.frame + 51u) * PI * 0.25;
+    look(s, c, n, z, 1.0); for (int k = 0; k < 8; k++) { float a = a0 + float(k) * PI * 0.25; look(s, c + ivec2(round(vec2(cos(a), sin(a)) * wide * ((k & 1) == 0 ? 1.0 : 1.35))), n, z, 0.6); }
+    float far = s.m1.a > 1e-5 ? s.away / s.m1.a : 1.0, keep = 0.0; vec4 old = vec4(0.0); vec3 i = vec3(0.0);
+    if (p.u0 != 0u) {
+        vec2 uv = (vec2(full) + 0.5) * G.inv_res, mid = (vec2(c) + 0.5) * p.inv_size, mv = FETCH(G.tex_velocity, full).rg; if (s.m1.a <= 1e-5) { vec2 j = TEXL(p.u1, SMP_CLAMP, mid - mv, 0.0).rg; if (j.r > 0.0) far = j.g; }
+        if (nr.a < 0.5) {                                   // a mirror image stands behind the surface, as far as the reflected thing stands in front of it
+            vec3 v = WORLD_FROM_DEPTH(uv, FETCH(G.tex_depth, full).r) - G.cam; vec4 h = G.prev_vp_nj * vec4(G.cam + v * (1.0 + far * far * REFL_RANGE / max(length(v), 0.01)), 1.0); if (h.w > 0.0) mv = uv - G.jitter * G.inv_res - (h.xy / h.w * 0.5 + 0.5);
+        }
+        vec2 ouv = mid - mv, hf = fract(ouv * p.size - 0.5 + 1.0 / 512.0); float ok = dot(vec4((1.0 - hf.x) * hf.y, hf.x * hf.y, hf.x * (1.0 - hf.y), (1.0 - hf.x) * (1.0 - hf.y)), step(0.002, textureGather(sampler2D(t2d[nonuniformEXT(p.u1)], smp[SMP_CLAMP]), ouv, 1)));      // share of the four old pixels that can mirror at all
+        if (all(greaterThanEqual(ouv, vec2(0.0))) && all(lessThanEqual(ouv, vec2(1.0))) && ok > 0.05) {
+            i = TEXL(p.u1, SMP_CLAMP, ouv, 0.0).rgb / ok; old = i.r > 0.004 ? vec4(squash(TEXL(p.u0, SMP_CLAMP, ouv, 0.0).rgb / (i.r * ok)), 1.0) * i.r : vec4(0.0); keep = mix(0.75, 0.93, smoothstep(0.06, 0.22, nr.b));
+        }
+    }
+    vec4 now = s.m1 / s.w, sd = sqrt(max(s.m2 / s.w - now * now, vec4(0.0))) * 1.5 + 0.01, fit = clamp(old, now - sd, now + sd); float off = length(old - fit) * 4.0;
+    if (keep == 0.0 || off > 0.25) {
+        for (int k = 0; k < 8; k++) { float a = a0 * 1.7 + float(k) * PI * 0.25; look(s, c + ivec2(round(vec2(cos(a), sin(a)) * wide * ((k & 1) == 0 ? 2.1 : 3.2))), n, z, 0.45); }
+        now = s.m1 / s.w; sd = sqrt(max(s.m2 / s.w - now * now, vec4(0.0))) * 1.2 + 0.01; fit = clamp(old, now - sd, now + sd); off = length(old - fit) * 4.0; far = s.m1.a > 1e-5 ? s.away / s.m1.a : far;
+    }
+    float dev = s.m1.a > 1e-5 ? sqrt(max(s.away2 / s.m1.a - far * far, 0.0)) : 0.0;
+    if (keep > 0.0) {
+        if (s.m1.a > 1e-5) i.g = clamp(i.g, far - dev * 1.2 - 0.02, far + dev * 1.2 + 0.02); else if (i.r > 0.004) s.top = old.rgb / i.r;
+        keep *= 1.0 - 0.25 * sat(off); float ka = fit.a * keep, kb = now.a * (1.0 - keep), far2 = (ka * (i.g * i.g + i.b * i.b) + kb * (far * far + dev * dev)) / (ka + kb + 1e-5);       // mirrors stay sharp, duller floors turn smooth, and where the old picture did not fit (something moved out of the way) the new one counts more
+        far = (ka * i.g + kb * far + 1e-5) / (ka + kb + 1e-5); dev = sqrt(max(far2 - far * far, 0.0)); now = mix(now, fit, keep);
+    }
+    vec2 x = vec2(hash_f(uvec2(c), G.frame), hash_f(uvec2(c), G.frame + 977u)) - 0.5;              // hides the coarse steps of the small formats, otherwise the average would stick to them
+    imageStore(i2d[p.dst], c, vec4(now.a > 0.002 ? max(unsquash(min(now.rgb / now.a, s.top)) * now.a * (1.0 + x.x * 0.018), vec3(0.0)) : vec3(0.0), 0.0)); imageStore(i2d[p.dst2], c, vec4(sat(vec3(now.a, max(far, 2.0 / 255.0), dev) + x.xyx / 255.0), 0.0));
+}

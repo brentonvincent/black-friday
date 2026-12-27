@@ -1,0 +1,12 @@
+#version 460
+// Moves the vertices of one person, dog or arm with its bones. Writes into the geometry pool, so every later pass (and ray tracing) sees ordinary vertices.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+PUSH(PushSkin)
+void main() {
+    uint k = gl_GlobalInvocationID.x; if (k >= p.count) return; uint v = p.first + k; vec4 pos = vec4(p.src_pos.v[v], 1.0); uvec2 nt = p.src_nt.v[v];
+    uint j = p.skin.v[k * 2u], w8 = p.skin.v[k * 2u + 1u]; uvec4 b = uvec4(j & 255u, j >> 8 & 255u, j >> 16 & 255u, j >> 24); vec4 w = unpackUnorm4x8(w8);
+    mat4 m = p.bones.v[b.x] * w.x + p.bones.v[b.y] * w.y + p.bones.v[b.z] * w.z + p.bones.v[b.w] * w.w, o = p.prev_bones.v[b.x] * w.x + p.prev_bones.v[b.y] * w.y + p.prev_bones.v[b.z] * w.z + p.prev_bones.v[b.w] * w.w; mat3 r = mat3(m);
+    p.dst_pos.v[p.dst + k] = (m * pos).xyz; p.dst_prev.v[p.dst_prev_first + k] = (o * pos).xyz;
+    p.dst_nt.v[p.dst + k] = uvec2(packSnorm2x16(oct_encode(normalize(r * oct_decode(unpackSnorm2x16(nt.x))))), packSnorm2x16(oct_encode(normalize(r * oct_decode(unpackSnorm2x16(nt.y))))));
+}

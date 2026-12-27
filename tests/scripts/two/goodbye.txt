@@ -1,0 +1,31 @@
+# Sam closes the game while Alex plays. Alex reads why, tries again and reads that nobody has the room open. Then Sam opens it again and Alex is in.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 30
+Sam:  wait .5
+Sam:  start
+wait until phase == Prep 20
+wait 1
+meet playing
+Sam:  wait .5
+Sam:  leave
+Sam:  assert mode == none
+Sam:  assert screen == main
+Alex: wait until mode == none 15
+Alex: assert error has "ended the game"
+Alex: assert screen == join
+Alex: assert room == "Sam's store"
+meet closed
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until mode == none 40
+Alex: print error
+Alex: assert screen == join
+meet nobody
+Sam:  host "Sam's store" "mop-bucket-27"
+meet open
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 30
+Alex: assert phase == Lobby
+Alex: assert screen == lobby
+Alex: assert error == none

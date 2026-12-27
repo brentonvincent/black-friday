@@ -1,0 +1,17 @@
+#version 460
+// Averages the raw ambient occlusion over 4 x 4 pixels of the same surface and gives it its strength (p.p0). In g it hands on what moving things take away from the baked light (p.src2, from contact_filter.comp; 0 = nothing), so that the shading pass needs one look for both.
+// Depth is compared with the plane through the pixel, so floors seen at a flat angle are smoothed as well as walls.
+#include "common.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+PUSH(PushImage)
+#define Z(o) FETCH(G.tex_half_z, clamp(c + (o), ivec2(0), hi)).r
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy), hi = ivec2(p.size) - 1; if (any(greaterThan(c, hi))) return;
+    float z = Z(ivec2(0)), l = z - Z(ivec2(-1, 0)), r = Z(ivec2(1, 0)) - z, u = z - Z(ivec2(0, -1)), d = Z(ivec2(0, 1)) - z; vec2 slope = vec2(abs(l) < abs(r) ? l : r, abs(u) < abs(d) ? u : d); float k = 1.0 / (0.012 * z + 0.01), sum = 0.0, ws = 0.0;
+    vec2 at = vec2(c) + vec2(G.half_shift & 1u, G.half_shift >> 1);      // the 4 x 4 block leans to another corner in every frame
+    for (int j = 0; j < 4; j++) {
+        vec2 o = at + vec2(j & 1, j >> 1) * 2.0 - 1.0, uv = (o + 1e-3) * p.inv_size; vec4 a = textureGather(sampler2D(t2d[p.src], smp[SMP_POINT]), uv), q = textureGather(sampler2D(t2d[G.tex_half_z], smp[SMP_POINT]), uv);
+        vec2 t = o - vec2(c); vec4 x = t.x + vec4(-1, 0, 0, -1), y = t.y + vec4(0, 0, -1, -1), w = max(1.0 - abs(q - z - slope.x * x - slope.y * y) * k, 0.0) + 1e-4; sum += dot(a, w); ws += dot(w, vec4(1.0));
+    }
+    imageStore(i2d[p.dst], c, vec4(pow(sat(sum / ws * AO_SCALE), p.p0), p.src2 != 0u ? sqrt(sat(FETCH(p.src2, c).r)) : 0.0, 0.0, 0.0));
+}

@@ -1,0 +1,57 @@
+# The pause for two: whoever opens the menu stops the world for both, nobody is hurt meanwhile, it goes on three seconds after the last one is back. And the host's choice for the two kills and the time on the floor reaches the guest.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 90
+Sam:  start
+wait until phase == Prep 20
+Sam:  player 1 give assembly_required reddot grip
+Sam:  give bulk_buy
+Sam:  teleport -21 0 20.2 90 0
+Sam:  player 1 teleport -24.4 0 20.2 -90
+wait .8
+Sam:  wave 2 fight
+wait until phase == Fight 10
+Sam:  spawn assault 3 at -12 0 20.2
+meet there
+Alex: menu pause
+wait until still == 1 6
+Sam:  assert paused == 2
+meet stopped
+wait 1
+shot 01_guest_in_the_menu together
+Sam:  set two_kills 0
+Sam:  set down_time 15
+wait 5
+assert still == 1
+Alex: assert two_kills == 0
+Alex: assert down_pick == 15
+Sam:  menu pause
+wait until paused == 3 6
+meet both
+Alex: menu none
+Sam:  wait until paused == 1 10
+wait .5
+assert still == 1
+Sam:  menu none
+wait until paused == 0 10
+assert still == 1
+shot 02_going_on
+wait until still == 0 8
+meet moving
+Sam:  player 1 kill me
+wait until player1.stance == Downed 10
+Alex: assert bleed > 11
+Alex: assert bleed < 15.1
+Alex: assert redeem == 0
+wait .5
+shot 03_no_two_kills together
+Alex: menu pause
+wait until still == 1 6
+meet held
+Alex: assert bleed > 10
+wait 6
+Alex: assert bleed > 10
+Alex: menu none
+wait until still == 0 8
+wait until player1.stance == Dead 20

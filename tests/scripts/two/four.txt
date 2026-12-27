@@ -1,0 +1,38 @@
+# Four players. Lee comes when the third wave is already running, everybody sees everybody.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+meet open
+Alex: join "Sam's store" "mop-bucket-27"
+meet alex_is_in
+Kim:  join "sams store" "mop bucket 27"
+Sam:  wait until players == 3 30
+Alex: wait until players == 3 30
+Kim:  wait until players == 3 30
+Sam:  wait .5
+Sam:  start
+Sam:  god all
+Sam:  wait 1
+Sam:  wave 3
+meet third_wave
+Lee:  join "SAMS STORE" "mop-bucket-27"
+wait until players == 4 30
+Lee:  assert phase == Fight
+Lee:  assert wave == 3
+Lee:  assert money == 1100
+Lee:  print money weapon me
+Lee:  assert me == 3
+Alex: wait .3
+Alex: assert news has "joined"
+Lee:  assert news == none
+Sam:  bot fight
+Alex: bot fight
+Kim:  bot fight
+Lee:  bot fight
+wait 6
+meet fight
+wait 6
+meet more
+Sam:  assert player3.name == Lee
+Kim:  assert player1.name == Alex
+Alex: assert player2.name == Kim
+assert players == 4

@@ -1,0 +1,23 @@
+# The power is out in Grocery, and one player holds his flashlight on the other.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 90
+Sam:  start
+wait until phase == Prep 20
+Sam:  wave 4 prep
+Sam:  give assembly_required holo
+Sam:  player 1 give doorbuster
+Sam:  teleport -21 0 20.4 90 0
+Sam:  player 1 teleport -25.2 0 20.0 -90
+Sam:  blackout
+wait until flashlight == 1 15
+Sam:  look at -25.2 1.25 20.1
+Alex: look at -21 1.4 20.4
+Alex: press light
+wait until player1.flashlight == 0 15
+wait .3
+shot flashlight together
+Alex: look -140 -4
+Alex: press light
+shot flashlight_both together .7

@@ -1,0 +1,141 @@
+# Draws one picture of everything that reads its own files, so that nothing can be missing in the pack that the players get.
+# tools/package.sh runs it with the packed game in an empty home folder and refuses when the log has a warning. The pictures go into the current folder.
+menu title
+wait 1
+shot ./pack_title.png
+load store 5
+start
+god
+teleport hero
+wait 1
+give stocking_stuffer
+wait 0.8
+press reload
+wait 0.6
+shot ./pack_stocking_stuffer.png
+give impulse_buy
+wait 0.8
+press reload
+wait 0.6
+shot ./pack_impulse_buy.png
+give price_check
+wait 0.8
+press reload
+wait 0.6
+shot ./pack_price_check.png
+give express_lane
+wait 0.8
+press reload
+wait 0.6
+shot ./pack_express_lane.png
+give assembly_required
+wait 0.8
+press reload
+wait 0.6
+shot ./pack_assembly_required.png
+give night_shift
+wait 0.8
+press reload
+wait 0.6
+shot ./pack_night_shift.png
+give doorbuster
+wait 0.8
+press reload
+wait 0.6
+shot ./pack_doorbuster.png
+give bulk_buy
+wait 0.8
+press reload
+wait 0.6
+shot ./pack_bulk_buy.png
+give layaway
+wait 0.8
+press reload
+wait 0.6
+shot ./pack_layaway.png
+give rain_check
+wait 0.8
+press reload
+wait 0.6
+shot ./pack_rain_check.png
+give dart_blaster
+wait 0.8
+press reload
+wait 0.6
+shot ./pack_dart_blaster.png
+press melee
+wait 0.14
+shot ./pack_knife.png
+give assembly_required reddot
+wait 0.5
+shot ./pack_reddot.png
+give assembly_required holo
+wait 0.5
+shot ./pack_holo.png
+give assembly_required scope4
+wait 0.5
+shot ./pack_scope4.png
+give assembly_required suppressor
+wait 0.5
+shot ./pack_suppressor.png
+give assembly_required grip
+wait 0.5
+shot ./pack_grip.png
+give assembly_required laser
+wait 0.5
+shot ./pack_laser.png
+give medkit
+give frags 2
+press frag
+wait 0.5
+shot ./pack_frag.png
+give claymores
+wait 0.6
+hold claymore
+wait 0.6
+shot ./pack_claymore.png
+release claymore
+wait 1.2
+shot ./pack_claymore_placed.png
+give shield 200
+press crouch
+wait 0.6
+shot ./pack_shield.png
+press crouch
+wait 0.4
+teleport gun_laptop
+press use
+wait 0.6
+shot ./pack_gun_counter.png
+press Escape
+wait 0.3
+teleport hero
+spawn assault 1 ahead 6
+spawn riot 1 ahead 8
+wait 0.8
+shot ./pack_people.png
+kill all
+wait 0.6
+shot ./pack_dead.png
+wave 5
+teleport 3 0 38 180 14
+wait 14
+look attackheli
+hold aim
+wait 0.4
+shot ./pack_helicopter.png
+kill attackheli
+wait 1.5
+look attackheli
+shot ./pack_helicopter_crash.png
+release aim
+wave 14
+teleport hero
+wait 8
+shot ./pack_fight.png
+blackout
+wait 2
+shot ./pack_blackout.png
+cam lot
+wait 0.5
+shot ./pack_lot.png

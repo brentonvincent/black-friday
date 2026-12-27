@@ -1,0 +1,30 @@
+# The robot dog: shot down it can be repaired once, the second time it is gone for good. Pictures: shots/dog_repair_*.png
+load store 7
+start
+god
+wave 3 prep
+wait .5
+teleport 19.5 0 20.5 0 0
+spawn robodog 1 at 19.5 0 18.7 ally
+wait .6
+assert allies == 1
+explode frag at 19.5 .4 18.2
+wait 1
+look 0 -28
+wait .5
+shot shots/dog_repair_1_down.png
+hold use
+wait 5.5
+release use
+wait 1
+assert allies == 1
+shot shots/dog_repair_2_works_again.png
+explode frag at 19.5 .4 18.2
+explode frag at 19.5 .4 18.2
+wait 1.2
+assert allies == 0
+hold use
+wait 5
+release use
+assert allies == 0
+shot shots/dog_repair_3_gone.png

@@ -1,0 +1,24 @@
+# One byte of Sam's map is wrong, and his game does not know it. Alex's game finds out before it takes the map, throws it away and says so. Nothing is left over.
+# Played by tools/test_maps.py, which makes the finished games: Sam has the map, Alex has not.
+folders: Sam whole, Alex bare
+hurt: Sam map
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  set map carrier
+Sam:  wait 3
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until map_step == offer 40
+Alex: update yes
+Alex: wait until map_step == failed 60
+Alex: print update_title
+Alex: assert update_title == "What came from “Sam” is not the map as the makers of the game have signed it, so it was thrown away. Try again."
+Alex: assert map == store
+Alex: update yes
+Alex: wait until map_step == failed 60
+Alex: assert update_title has "is not the map as the makers of the game have signed it"
+Alex: update no
+Alex: assert map_step == none
+Alex: assert mode == none
+Alex: assert screen == join
+Alex: wait 1

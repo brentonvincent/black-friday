@@ -1,0 +1,35 @@
+#version 460
+// Light that a lit patch throws back must not shine through walls. For every light probe of the level this pass finds out how much of the patch can be seen from there: four straight lines to lit places in the beam, through the
+// boxes of everything that blocks the view (walls and shelves, not glass, nothing that moves). One channel per torch, read by bounce_seen() in lighting.glsl, which listens only to probes on its own side of a wall.
+// Works without rays, like rt_bounce.comp. A quarter of the probes in the picture and a sixteenth of the others take their turn in every frame, and the answer changes softly.
+#include "common.glsl"
+#include "rt_shared.h"
+layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
+PUSH(PushSeen)
+vec3 turned(SightBox x, vec3 v) { return vec3(x.cs * v.x - x.sn * v.z, v.y, x.sn * v.x + x.cs * v.z); }
+// By which face does the line o + d x t come into a box of half size h around the origin? t0, t1: where it comes in and leaves again.
+vec3 way_in(vec3 h, vec3 o, vec3 d, out float t0, out float t1) { vec3 i = 1.0 / (d + vec3(equal(d, vec3(0.0))) * 1e-9), a = (-h - o) * i, b = (h - o) * i, n = min(a, b), f = max(a, b); t0 = max(max(n.x, n.y), n.z); t1 = min(min(f.x, f.y), f.z); return vec3(equal(n, vec3(t0))) * -sign(d); }
+bool wall_between(vec3 o, vec3 e, vec3 torch, inout bool inside) {      // inside: o stands in a shelf or a wall. Then that box does not count
+    vec3 d = e - o, inv = 1.0 / (d + vec3(equal(d, vec3(0.0))) * 1e-9); int st[32], sp = 1; st[0] = 0;
+    for (int it = 0; it < 300 && sp > 0; it++) {
+        SightNode k = p.nodes.v[st[--sp]]; vec3 a = (k.lo - o) * inv, b = (k.hi - o) * inv, lo = min(a, b), hi = max(a, b); if (max(max(lo.x, lo.y), max(lo.z, 0.0)) > min(min(hi.x, hi.y), min(hi.z, 1.0))) continue;
+        if (k.count == 0) { if (sp < 31) { st[sp++] = k.first; st[sp++] = k.first + 1; } continue; }
+        for (int i = k.first; i < k.first + min(k.count, 2); i++) {
+            SightBox x = p.boxes.v[i]; vec3 lo_ = turned(x, o - x.c); if (all(lessThan(abs(lo_), x.h))) { inside = true; continue; }
+            float t0, t1; vec3 by = way_in(x.h, lo_, turned(x, d), t0, t1); if (t0 > t1 || t0 <= 0.0 || t0 >= 1.0) continue; if (t1 < 1.0) return true;
+            if (dot(by, way_in(x.h, turned(x, torch - x.c), turned(x, e - torch), t0, t1)) < 0.5 && t0 > 0.0) return true;      // the lit place lies in the box: a shelf is open at the front, so light leaves it by the face where the beam came in (or the torch is in there, too)
+        }
+    } return false;
+}
+void main() {
+    ivec3 c = ivec3(gl_GlobalInvocationID), n = ivec3(G.probe_n); c.x = c.x * 4 + int((p.turn - uint(2 * c.y + 3 * c.z)) & 3u); if (any(greaterThanEqual(c, n))) return;      // every fourth probe along x, others in every frame
+    vec3 o = G.probe_lo + vec3(c) / G.probe_scale; float keep = p.keep; vec4 at = G.vp * vec4(o, 1.0);
+    if (keep > 0.0 && (at.w < -3.0 || max(abs(at.x), abs(at.y)) > at.w * 1.1 + 6.0)) { if ((p.turn >> 2 & 3u) != (gl_WorkGroupID.x + gl_WorkGroupID.y + gl_WorkGroupID.z * 3u & 3u)) return; keep *= keep; keep *= keep; }      // not in the picture: every sixteenth frame is enough for mirrors and for the moment when the eye turns there
+    vec4 old = imageLoad(i3d[p.dst], c), v = vec4(0.0);
+    for (uint k = 0u; k < min(G.bounce_count / 2u, uint(MAX_SHADOWS)); k++) {
+        vec3 torch = G.bounce.v[k * 2u].torch; float see = 0.0; bool inside = false; if (distance(torch, o) < 60.0) for (int j = 0; j < 4 && see < 1.0 && !inside; j++) { vec3 to = G.bounce.v[k * 2u].look[j], d = to - o; if (dot(d, d) < 26.0 * 26.0 && !wall_between(o, to, torch, inside)) see += 0.5; }      // two of the four are enough: often the others are far behind the thing that the beam has hit
+        if (inside) for (int a = 0; a < 3; a++) for (int s = -1; s <= 1; s += 2) { ivec3 q = c; q[a] += s; if (q[a] >= 0 && q[a] < n[a]) see = max(see, imageLoad(i3d[p.dst], q)[k]); }      // goods on a shelf: as bright as the air before it
+        v[k] = keep <= 0.0 || G.bounce.v[k * 2u].fresh > 0.5 ? see : mix(see, old[k], keep);
+    }
+    if (v != old) imageStore(i3d[p.dst], c, v);
+}

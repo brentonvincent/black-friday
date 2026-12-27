@@ -1,0 +1,17 @@
+# A scripted player works through the first four waves on the real map with what he earns and buys.
+load store 1
+start
+god
+give assembly_required reddot grip
+give express_lane
+wave 1
+bot fight
+wait until wave == 2 200
+assert phase == Prep
+assert kills == 8
+wait until wave == 3 240
+wait until wave == 4 260
+print kills money time headshots downs weapon1 weapon2 ammo reserve
+wait until wave == 5 300
+print kills money time headshots downs weapon1 weapon2 ammo reserve
+assert over == 0

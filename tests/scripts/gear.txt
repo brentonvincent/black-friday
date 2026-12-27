@@ -1,0 +1,127 @@
+# Everything somebody carries or meets besides the guns, and what the screen says about it: the shield on the back, raised and under fire, the two launchers with their ring, the knife, the sentry gun from the counter to its last rounds, the tank.
+load store 7
+start
+wait until phase == Prep 20
+god
+give assembly_required
+teleport -30 0 17.2 -80 0
+wait .4
+give shield 400
+wait .5
+shot shots/gear/shield_back.png
+wave 3
+wait .5
+spawn assault 3 ahead 9
+press crouch
+wait 1.6
+god off
+wait 1.4
+print health
+shot shots/gear/shield_hits.png
+god
+press crouch
+kill all
+wait .4
+spawn looter 5 ahead 14
+wait .6
+give clearance
+look -80 -5
+wait 1.6
+shot shots/gear/ring_far.png
+look -80 -32
+wait .6
+shot shots/gear/ring_close.png
+give free_delivery
+look -80 -8
+wait 2.5
+shot shots/gear/ring_small.png
+hold aim
+wait .8
+shot shots/gear/ring_aim.png
+release aim
+wait .4
+press melee
+wait .16
+shot shots/gear/knife.png
+wait 1
+press fire
+wait .15
+shot shots/gear/rocket_away.png
+wait 1.2
+shot shots/gear/rocket_after.png
+# the sentry gun: bought at the counter, set down with its key, a few steps behind it, on the big map
+kill all
+wave 2 prep
+wait .5
+money 9000
+teleport gun_laptop 1.1
+wait .6
+press use
+wait .9
+press sentry
+wait .35
+shot shots/gear/sentry_bought.png
+press Escape
+wait .5
+give assembly_required
+give sentry 2
+teleport -30 0 17.2 -80 0
+wait 2
+wave 2
+wait .3
+hold sentry
+wait .8
+shot shots/gear/sentry_in_hand.png
+release sentry
+wait 1.6
+teleport -34.5 0 18 -80 -4
+spawn looter 5 ahead 22
+wait 1.5
+shot shots/gear/sentry_shoots.png
+hold scoreboard
+wait .7
+shot shots/gear/sentry_board.png
+release scoreboard
+# six looters at a time use up about twenty of its 250 rounds. More of them at once would shoot it to pieces
+spawn looter 6 ahead 24
+wait 5
+spawn looter 6 ahead 24
+wait 5
+spawn looter 6 ahead 24
+wait 5
+spawn looter 6 ahead 24
+wait 5
+spawn looter 6 ahead 24
+wait 5
+spawn looter 6 ahead 24
+wait 5
+spawn looter 6 ahead 24
+wait 5
+spawn looter 6 ahead 24
+wait 5
+spawn looter 6 ahead 24
+wait 5
+shot shots/gear/sentry_few.png
+spawn looter 6 ahead 24
+wait 5
+spawn looter 6 ahead 24
+wait 5
+shot shots/gear/sentry_last.png
+spawn looter 6 ahead 24
+wait 5
+spawn looter 6 ahead 24
+wait 5
+spawn looter 6 ahead 24
+wait until seen.SentryEmpty >= 1 60
+wait .3
+shot shots/gear/sentry_empty.png
+kill all
+wait 3
+# the tank: the goal and its mark from inside, then outside
+wave 15
+teleport -30 0 17.2 -80 0
+wait 14
+shot shots/gear/tank_inside.png
+teleport 4 0 50 180 2
+wait 2
+shot shots/gear/tank_outside.png

@@ -1,0 +1,55 @@
+#version 460
+// Light that you can see in the air: the cones of flashlights and headlights, with the shadows that people and shelves throw into them, and moonlight falling through the skylights. Half size.
+// A few steps per ray, placed where the lamp is strongest; every pixel of a 4 x 4 block starts its steps somewhere else and vol_soft.comp averages the block. No memory of the last frame: a torch may swing as fast as it likes.
+#include "common.glsl"
+#define dFdx(v) ((v) * 0.0)
+#define dFdy(v) ((v) * 0.0)
+#include "material.glsl"
+#include "lighting.glsl"
+#include "vol_noise.glsl"
+PUSH(PushAir)
+layout(local_size_x = 8, local_size_y = 8) in;
+float scatter(float c, float g) { float k = 1.0 + g * g - 2.0 * g * c; return (1.0 - g * g) / (4.0 * PI * k * sqrt(k)); }      // haze throws most of the light onward: c = 1 when the lamp shines straight at the eye
+float glare(float c) { return min(scatter(c, 0.55), 0.05) + 0.10 * pow(max(c, 0.0), 150.0); }      // a lamp that looks at you: a narrow bright glare around it, only a thin veil over the rest, so you still see who holds it
+float shadow_once(int k, vec3 w) { vec4 h = G.shadow_vp[k] * vec4(w, 1.0); if (h.w <= 0.0) return 1.0; return textureGrad(sampler2DArrayShadow(t2da[G.tex_shadow], smp_cmp[SMP_SHADOW]), vec4(h.xy / h.w * 0.5 + 0.5, k, h.z / h.w * 1.002), vec2(0.0), vec2(0.0)); }
+// Part of the ray o + d * t inside a cone with its tip in a. Empty when x >= y.
+vec2 cone_span(vec3 o, vec3 d, vec3 a, vec3 v, float c2, float reach) {
+    vec3 q = o - a; float dv = dot(d, v), qv = dot(q, v), A = dv * dv - c2, B = dv * qv - c2 * dot(d, q), C = qv * qv - c2 * dot(q, q), D = B * B - A * C; vec2 s = vec2(-1e6, 1e6);
+    if (abs(A) < 1e-5) A = A < 0.0 ? -1e-5 : 1e-5;
+    if (D <= 0.0) { if (A < 0.0) return vec2(1.0, 0.0); }
+    else { float r = sqrt(D), t0 = (-B - r) / A, t1 = (-B + r) / A, lo = min(t0, t1), hi = max(t0, t1); if (A < 0.0) s = vec2(lo, hi); else if (dv > 0.0) s.x = hi; else s.y = lo; }
+    if (abs(dv) < 1e-5) { if (qv < 0.0 || qv > reach) return vec2(1.0, 0.0); return s; }
+    float f = -qv / dv, g = (reach - qv) / dv; return vec2(max(s.x, min(f, g)), min(s.y, max(f, g)));
+}
+const float START[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy); if (c.x >= int(p.nx) || c.y >= int(p.ny)) return;
+    vec2 uv = (vec2(HALF_TO_FULL(c)) + 0.5) * G.inv_res; vec4 h = G.inv_vp * vec4(uv * 2.0 - 1.0, 0.5, 1.0); vec3 d = normalize(h.xyz / h.w - G.cam), sum = vec3(0.0), o = G.cam;
+    float z = FETCH(G.tex_half_z, c).r, tmax = min(z / max(dot(d, G.cam_fwd), 0.05), 110.0), at = fract((START[(c.x & 3) + (c.y & 3) * 4] + 0.5) / 16.0 + float(G.frame & 255u) * 0.6180339887), steps = float(p.steps);
+    if (z < 0.9) { imageStore(i2d[p.dst], c, vec4(0.0)); return; }                                  // the gun in your hands
+    for (uint i = 0u; i < min(p.beam_count, 16u); i++) {
+        GpuBeam b = p.beams.v[i]; vec2 s = cone_span(o, d, b.pos, b.dir, b.cos_outer * b.cos_outer, b.reach); s = vec2(max(s.x, 0.0), min(s.y, tmax)); if (s.x >= s.y) continue;
+        vec3 q = b.pos - o; float near = dot(q, d), wide = sqrt(max(dot(q, q) - near * near, 0.0) + b.soften), a0 = atan((s.x - near) / wide), a1 = atan((s.y - near) / wide), e = 0.0;
+        for (float n = 0.0; n < steps; n++) {
+            float t = near + wide * tan(mix(a0, a1, (n + at) / steps)); vec3 w = o + d * t, v = w - b.pos; float d2 = dot(v, v); v *= inversesqrt(d2); float cs = dot(v, b.dir), k = sq(sat((cs - b.cos_outer) * b.cos_scale)) * beam_pattern(cs, b.cos_outer) * reach_window(d2, b.reach);
+            if (k <= 1e-5) continue; if (b.shadow >= 0) k *= shadow_once(b.shadow, w); if (b.own > 0.0) k *= smoothstep(0.3, 3.0, sqrt(d2));
+            e += k * glare(dot(v, -d)) * haze_at(w) * drift(w) * exp(-t * 0.6 * G.fog_density);
+        }
+        sum += b.color * (e * (a1 - a0) / (wide * steps));
+    }
+    for (uint i = 0u; i < min(p.shaft_count, 8u); i++) {
+        GpuShaft s = p.shafts.v[i]; vec3 m = s.mid - o; float along = dot(m, d); if (dot(m, m) - along * along > s.round * s.round) continue;
+        float t0 = 0.0, t1 = tmax; for (int k = 0; k < 4; k++) { float n = dot(s.side[k].xyz, o) + s.side[k].w, f = dot(s.side[k].xyz, d); if (abs(f) < 1e-6) { if (n < 0.0) t1 = -1.0; } else if (f > 0.0) t0 = max(t0, -n / f); else t1 = min(t1, -n / f); }
+        if (abs(d.y) > 1e-5) { float a = (G.ground_y - o.y) / d.y, b = (s.y - o.y) / d.y; t0 = max(t0, min(a, b)); t1 = min(t1, max(a, b)); } else if (o.y < G.ground_y || o.y > s.y) t1 = -1.0;
+        if (t0 >= t1) continue; Probe around = probe_at(s.mid); float e = 0.0, lamps = lum(vec3(around.r.x, around.g.x, around.b.x)) * store_light(s.mid), power = s.power * mix(1.0, 0.4, smoothstep(0.13, 0.24, lamps));      // where the lamps are on, moonlight steps back: 0.1 in a blackout, 0.25 and more in the lit store
+        const float N = max(steps * 0.75, 4.0);
+        for (float n = 0.0; n < N; n++) {
+            float t = mix(t0, t1, (n + at) / N); vec3 w = o + d * t, v = w - s.lamp; vec2 q = s.lamp.xz + v.xz * ((s.y - s.lamp.y) / v.y), u = (q - s.lo) / s.size; float down = s.y - w.y;
+            vec2 soft = (0.05 + 0.035 * down) / s.size, edge = smoothstep(vec2(0.0), soft, u) * smoothstep(vec2(0.0), soft, 1.0 - u), bar = (0.5 - abs(fract(u * s.panes) - 0.5)) * s.size / s.panes; float blur = 0.04 + 0.022 * down; vec2 dark = 0.04 / blur * (1.0 - smoothstep(vec2(0.0), vec2(2.0 * blur), bar));
+            float ends = TEXA(p.blocked, SMP_CLAMP, vec3(u, s.layer)).r, dirt = 0.35 + 1.3 * TEXL(G.tex_noise, SMP_REPEAT_LINEAR, q * 0.11 + vec2(G.time * 0.004, 0.0), 0.0).r;
+            e += edge.x * edge.y * (1.0 - dark.x) * (1.0 - dark.y) * smoothstep(ends - 0.2, ends + 0.2, w.y) * dirt * haze_at(w) * drift(w) * store_light(w) * exp(-t * 0.6 * G.fog_density);
+        }
+        sum += G.group_light[0].rgb * (power * e * (t1 - t0) / N * scatter(dot(normalize(s.mid - s.lamp), -d), 0.35));
+    }
+    float x = lum(sum) * G.exposure.e.value / 1.6; imageStore(i2d[p.dst], c, vec4(sum / sqrt(1.0 + x * x), 1.0));      // a lamp that points at you dazzles, but the picture never burns out
+}

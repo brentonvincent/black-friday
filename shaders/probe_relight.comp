@@ -1,0 +1,11 @@
+#version 460
+// Mixes the 16 baked light groups of every probe with the current group colors. Runs only when a group changed (flicker, blackout, lightning).
+#include "common.glsl"
+layout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;
+PUSH(PushProbe)
+void main() {
+    uvec3 c = gl_GlobalInvocationID; if (c.x >= p.nx || c.y >= p.ny || c.z >= p.nz) return;
+    uint at = (c.x + p.nx * (c.y + p.ny * c.z)) * (GROUPS * 4); vec4 r = vec4(0), g = vec4(0), b = vec4(0);
+    for (uint k = 0u; k < GROUPS; k++) { uint o = at + k * 4u; vec4 s = vec4(unpackHalf2x16(uint(p.sh.v[o]) | uint(p.sh.v[o + 1u]) << 16), unpackHalf2x16(uint(p.sh.v[o + 2u]) | uint(p.sh.v[o + 3u]) << 16)); vec3 l = G.group_light[k].rgb; r += s * l.r; g += s * l.g; b += s * l.b; }
+    imageStore(i3d[p.dst_r], ivec3(c), r); imageStore(i3d[p.dst_g], ivec3(c), g); imageStore(i3d[p.dst_b], ivec3(c), b);
+}

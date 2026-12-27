@@ -1,0 +1,24 @@
+#version 460
+// Ambient occlusion at half size: horizon search in one or two directions per pixel (p.u0; GTAO, Jimenez et al. 2016). The directions change every frame and the anti-aliasing averages them.
+#include "common.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+PUSH(PushImage)
+vec3 view_pos(vec2 uv, float z) { return vec3((uv * 2.0 - 1.0) * vec2(1.0 / G.proj_x, -1.0 / G.proj_y) * z, -z); }
+float fast_acos(float x) { float a = abs(x), r = (-0.156583 * a + PI * 0.5) * sqrt(1.0 - a); return x >= 0.0 ? r : PI - r; }
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(vec2(c), p.size))) return;
+    ivec2 full = HALF_TO_FULL(c); float d = FETCH(G.tex_depth, full).r, z = d > 0.0 ? min(LINEAR_Z(d), 1000.0) : 1000.0; imageStore(i2d[p.dst2], c, vec4(z)); if (d <= 0.0 || depth_is_vm(d)) { imageStore(i2d[p.dst], c, vec4(1.0 / AO_SCALE)); return; }
+    vec2 uv = (vec2(full) + 0.5) * G.inv_res; vec3 P = view_pos(uv, z), V = normalize(-P), N = mat3(G.view) * unpack_normal(FETCH(G.tex_nr, full)); P += N * z * 0.002;
+    const float R = AO_RADIUS; float px = min(R * G.proj_y * 0.5 * G.res.y / z, G.res.y * 0.18); if (px < 3.0) { imageStore(i2d[p.dst], c, vec4(1.0 / AO_SCALE)); return; }
+    float n0 = ign(vec2(c), G.frame), n1 = fract(n0 * 7.0 + 0.37), vis = 0.0; const int STEPS = 4; int slices = clamp(int(p.u0), 1, 4);
+    for (int s = 0; s < slices; s++) {
+        float a = (float(s) + n0) * PI / float(slices); vec2 o = vec2(cos(a), -sin(a)); vec3 dir = vec3(cos(a), sin(a), 0.0), ortho = dir - V * dot(dir, V), axis = normalize(cross(dir, V)), pn = N - axis * dot(N, axis); float pl = length(pn), n = sign(dot(ortho, pn)) * fast_acos(sat(dot(pn, V) / max(pl, 1e-4))); float h[2];
+        for (int side = 0; side < 2; side++) {
+            float low = cos(n + (side == 0 ? -1.0 : 1.0) * PI * 0.5), hc = low; vec2 dv = o * (side == 0 ? -1.0 : 1.0);
+            for (int k = 0; k < STEPS; k++) { float t = (float(k) + n1) / float(STEPS); vec2 q = uv + dv * (t * t * px + 1.2) * G.inv_res; if (any(lessThan(q, vec2(0))) || any(greaterThan(q, vec2(1)))) break; float dq = TEXL(G.tex_depth, SMP_POINT, q, 0.0).r; if (depth_is_vm(dq) || dq <= 0.0) continue; vec3 w = view_pos(q, LINEAR_Z(dq)) - P; float l2 = dot(w, w), il = inversesqrt(max(l2, 1e-8)), fall = sat(1.0 - l2 / (R * R)); hc = max(hc, mix(low, dot(w, V) * il, fall)); }
+            h[side] = fast_acos(hc);
+        }
+        float h0 = n + max(-h[0] - n, -PI * 0.5), h1 = n + min(h[1] - n, PI * 0.5); vis += pl * 0.25 * ((cos(n) + 2.0 * h0 * sin(n) - cos(2.0 * h0 - n)) + (cos(n) + 2.0 * h1 * sin(n) - cos(2.0 * h1 - n)));
+    }
+    vis = max(vis / float(slices), 0.0); imageStore(i2d[p.dst], c, vec4(mix(1.0, vis, smoothstep(45.0, 25.0, z)) / AO_SCALE));       // one direction alone can give more than 1; that must survive until the filter has averaged several
+}

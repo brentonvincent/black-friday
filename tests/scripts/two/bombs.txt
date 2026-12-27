@@ -1,0 +1,65 @@
+# For two, what is new in 1.9: the guest sees the lamp of a body with a bomb and hears it beep, a drone that dives, a grenade of his own that sticks to somebody, the clock the host has set for his drone, and the smoke he throws himself.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 90
+Sam:  set drone_time 2
+Sam:  start
+wait until phase == Prep 20
+Sam:  god
+Sam:  wave 9 prep
+wait .3
+Sam:  teleport 18.8 0 22.5 0 0
+Sam:  player 1 teleport 20.4 0 22.5 0
+wait .8
+meet there
+Sam:  spawn bomber 1 at 19.6 0 14.5
+wait .3
+Sam:  kill bomber
+wait until beeping == 1 3
+wait until lamp == 1 4
+shot 01_beeps together
+wait until beeping == 0 9
+meet blown_up
+Sam:  spawn kamikaze 1 at 19.2 0 10.5
+wait until locked == 1 9
+wait until diving == 1 4
+wait until diving == 0 5
+wait .3
+Sam:  assert count.kamikaze == 0
+Alex: assert count.kamikaze == 0
+Alex: assert health < 100
+Sam:  player 1 give health 100
+wait .5
+meet dived
+Sam:  god all
+Sam:  spawn juggernaut 1 at 20.2 0 15
+wait .2
+Alex: look juggernaut
+wait .1
+Alex: press frag
+wait until stuck_on == 1 4
+shot 02_sticks together
+wait until stuck == 0 5
+Sam:  kill all
+wait .5
+meet gone_off
+Sam:  player 1 give health 100
+Sam:  player 1 give drone
+Alex: assert stance == Stand
+Alex: wait until callin1 != None 5
+Alex: press callin_q
+Alex: wait until drones == 1 10
+Alex: assert helper_left > 100
+Alex: assert helper_left < 121
+Alex: look 0 -14
+Alex: hold smoke
+wait .5
+Alex: assert act == ThrowSmoke
+shot 03_in_his_hand together
+Alex: release smoke
+Alex: wait until smokes == 0 3
+wait until clouds == 1 5
+wait 1.5
+shot 04_smoke together
+wait until clouds == 0 25

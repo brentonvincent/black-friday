@@ -1,0 +1,11 @@
+#version 460
+// Depth pyramid: every texel holds the farthest depth below it. u0 = 1 for the first step (full-size depth -> pyramid), which takes four samples because the sizes do not divide evenly.
+#include "common.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+PUSH(PushImage)
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(vec2(c), p.size))) return; vec2 uv = (vec2(c) + 0.5) * p.inv_size; float d;
+    if (p.u0 != 0u) { vec2 o = p.inv_size * 0.25; d = min(min(TEXL(p.src, SMP_MIN, uv + vec2(-o.x, -o.y), 0.0).r, TEXL(p.src, SMP_MIN, uv + vec2(o.x, -o.y), 0.0).r), min(TEXL(p.src, SMP_MIN, uv + vec2(-o.x, o.y), 0.0).r, TEXL(p.src, SMP_MIN, uv + o, 0.0).r)); }
+    else d = TEXL(p.src, SMP_MIN, uv, 0.0).r;
+    imageStore(i2d[p.dst], c, vec4(d));
+}

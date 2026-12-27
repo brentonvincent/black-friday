@@ -1,0 +1,23 @@
+# The whole first shift: ten waves with every kind of enemy, brownouts, a blackout, ropes and the Juggernaut, up to the choice to stay or leave.
+load store 1
+start
+god ammo
+give assembly_required reddot grip extmag tier 3
+wave 1
+bot fight
+wait until wave == 4 700
+assert kills == 56
+wait until wave == 5 400
+assert seen.CircuitFailing >= 1
+wait until wave == 6 500
+assert seen.VehicleDown == 1
+wait until wave == 8 900
+assert seen.Heli >= 1
+assert seen.SkylightBreak >= 1
+assert seen.RopeDrop >= 4
+wait until wave == 9 700
+assert seen.Blackout == 1
+print kills money time seen.CircuitOn
+wait until phase == Victory 1500
+assert seen.VehicleDown == 3
+print kills money time headshots

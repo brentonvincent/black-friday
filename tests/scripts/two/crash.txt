@@ -1,0 +1,38 @@
+# Alex's line is dead for seven seconds and comes back, then his PC dies in the middle of a wave. He starts the game again and has his money, gun and kills.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 30
+Sam:  wait .5
+Sam:  start
+wait until phase == Prep 20
+Sam:  god all
+Sam:  wave 3
+wait until phase == Fight 20
+Sam:  player 1 give bulk_buy grip
+Sam:  player 1 money 4321
+Alex: wait until money == 4321 15
+meet before
+Alex: cut 7
+Sam:  wait until player1.connected == 0 15
+Sam:  assert players == 2
+Alex: wait until silent > 3 15
+Alex: assert news == "Connection interrupted. Reconnecting..."
+Alex: wait until silent < 1 30
+Sam:  wait until player1.connected == 1 30
+Alex: assert money == 4321
+Alex: assert weapon == bulk_buy
+wait 1
+meet repaired
+Alex: crash 1
+Alex: load store 7
+Alex: join "Sam's store" "mop-bucket-27"
+Alex: assert money >= 4321
+Alex: assert weapon == bulk_buy
+Alex: assert wave == 3
+Sam:  wait 3
+Sam:  wait until player1.connected == 1 40
+Sam:  assert players == 2
+wait 1
+meet after
+assert players == 2

@@ -1,0 +1,41 @@
+# The Maniac: he comes running, screams, and blows up next to you. Shot from afar he goes off where he falls. Pictures: shots/maniac_*.png
+load store 5
+start
+wave 13 prep
+wait .5
+teleport 19.5 0 24.5 0 2
+set hud off
+spawn maniac 1 at 19.3 0 8.0
+wait .35
+cam maniac 2.6 .3
+shot shots/maniac_1_runs.png
+wait .12
+cam maniac 2.4 2.2
+shot shots/maniac_2_side.png
+cam off
+set hud on
+look maniac
+wait .5
+look maniac
+shot shots/maniac_3_comes.png
+wait until pulls == 1 5
+wait .15
+look maniac
+shot shots/maniac_4_pulls.png
+wait until maniacs == 0 2
+wait .10
+shot shots/maniac_5_blast.png
+wait 1.5
+give health
+god
+teleport 19.5 0 26.5 0 0
+spawn maniac 1 at 19.3 0 8.0
+spawn assault 2 at 19.9 0 7.4
+wait .4
+look maniac
+kill maniac
+wait .5
+shot shots/maniac_6_shot.png
+wait until beeping == 0 3
+wait .10
+shot shots/maniac_7_goes_off.png

@@ -1,0 +1,30 @@
+# More than twenty enemies at once on a bad line, 80 ms one way that vary by 30 ms and 5 % of all packets lost, while both players fight and talk: at the same moment both see the same, and both voices get through.
+options: --delay 80 --jitter 30 --loss 5
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  set pretend talker 0
+Alex: set pretend talker 1
+Alex: join "Sam's store" "mop-bucket-27" wait 60
+wait until players == 2 60
+Sam:  start
+wait until phase == Prep 20
+meet begun 0
+Sam:  give assembly_required reddot
+Sam:  player 1 give assembly_required reddot
+Sam:  god all
+Sam:  wave 14
+wait until phase == Fight 15
+wait until enemies >= 21 90            # nobody shoots yet, so they all come
+meet crowd 1
+hold radio
+bot fight
+meet fight1 5
+meet fight2 5
+meet fight3 5
+print enemies killed ping loss heard_0 heard_1 heard_delay_0 heard_delay_1 heard_packets_0 heard_packets_1 heard_lost_0 heard_lost_1
+Alex: assert heard_0 > 11
+Sam:  assert heard_1 > 11
+Alex: assert heard_delay_0 < 330
+Sam:  assert heard_delay_1 < 330
+bot off
+release radio

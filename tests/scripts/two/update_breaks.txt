@@ -1,0 +1,20 @@
+# The new version does not start on Alex's PC. The one before it comes back by itself and says so.
+# Played by tools/test_update.py, which makes the game folders of both versions.
+after: Alex 1.2
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  wait 3.5
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until update == offer 30
+Alex: update yes
+Alex: wait until update == ready 400
+Alex: update restart
+Alex: update breaks 1.3
+Alex: load store 7
+Alex: assert version == 1.2
+Alex: wait 3
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until update == offer 30
+Alex: update no
+meet again 0

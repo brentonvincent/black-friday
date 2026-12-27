@@ -1,0 +1,12 @@
+#version 460
+// Wide, cheap blur step (dual filter). u0 = 0: half-size step, 1: double-size step.
+#include "common.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+PUSH(PushImage)
+vec3 s(vec2 uv, vec2 o) { return TEXL(p.src, SMP_CLAMP, uv + o * p.inv_size, 0.0).rgb; }
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(vec2(c), p.size))) return; vec2 uv = (vec2(c) + 0.5) * p.inv_size; vec3 r;
+    if (p.u0 == 0u) r = (s(uv, vec2(0)) * 4.0 + s(uv, vec2(-0.5)) + s(uv, vec2(0.5)) + s(uv, vec2(0.5, -0.5)) + s(uv, vec2(-0.5, 0.5))) / 8.0;
+    else r = (s(uv, vec2(-2, 0)) + s(uv, vec2(2, 0)) + s(uv, vec2(0, -2)) + s(uv, vec2(0, 2)) + 2.0 * (s(uv, vec2(-1)) + s(uv, vec2(1)) + s(uv, vec2(1, -1)) + s(uv, vec2(-1, 1)))) / 12.0;
+    imageStore(i2d[p.dst], c, vec4(r, 1.0));
+}

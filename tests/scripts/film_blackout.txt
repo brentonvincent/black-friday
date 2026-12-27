@@ -1,0 +1,30 @@
+# A walk through the dark grocery hall to the breaker, 20 seconds: tools/film.sh tests/scripts/film_blackout.txt shots/film_blackout.mp4
+load store 7
+set preset high
+set size 1280x720
+start
+god
+wave 6 prep
+wait 0.5
+give assembly_required
+teleport -20 0 12 60 -3
+wait 1
+blackout
+wait 9
+press light
+wait 1.2
+film FILM 20
+pan 112 -2 2.2
+press light
+wait 0.7
+walk breaker:2
+hold use
+wait 3.15
+release use
+pan -38 -1 1.1
+wait 1.2
+pan -72 -2 2.4
+wait 0.8
+film off
+print x
+print z

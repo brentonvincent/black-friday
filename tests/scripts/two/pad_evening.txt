@@ -1,0 +1,401 @@
+# An evening for two from the sofa, with nothing but controllers: Sam opens a room and types its name and password on our own keyboard, Alex finds it in the list and types the password. One wave, a break with something bought at every counter, a setting changed in the pause. Then Alex leaves, finds the room again and goes back in.
+# Written by build/scratch/menus/tools/evening.py (typing takes many presses).
+options: --homes normal,same --limit 600 --set preset=medium
+load store 7
+Sam:  set pretend talker 0
+Alex: set pretend talker 1
+menu title
+pad found
+wait 2.5
+pad press a
+wait .6
+assert screen == main
+pad press a
+wait .4
+Sam:  pad press right
+Sam:  pad press a
+Sam:  wait .6
+Sam:  assert screen == host
+Sam:  pad press up
+Sam:  pad press left
+Sam:  pad press up
+Sam:  pad press up
+Sam:  pad press a
+Sam:  wait .3
+Sam:  pad press x 2.4
+Sam:  pad press lb
+Sam:  pad press down
+Sam:  pad press left
+Sam:  pad press left
+Sam:  pad press left
+Sam:  pad press a
+Sam:  pad press lb
+Sam:  pad press up
+Sam:  pad press left
+Sam:  pad press left
+Sam:  pad press left
+Sam:  pad press a
+Sam:  pad press down
+Sam:  pad press right
+Sam:  pad press right
+Sam:  pad press right
+Sam:  pad press right
+Sam:  pad press right
+Sam:  pad press a
+Sam:  pad press left
+Sam:  pad press left
+Sam:  pad press left
+Sam:  pad press a
+Sam:  wait .2
+Sam:  shot 1_name
+Sam:  pad press menu
+Sam:  wait .3
+Sam:  pad press down
+Sam:  pad press down
+Sam:  pad press a
+Sam:  wait .3
+Sam:  pad press x 2.6
+Sam:  pad press a
+Sam:  pad press right
+Sam:  pad press right
+Sam:  pad press right
+Sam:  pad press right
+Sam:  pad press a
+Sam:  pad press left
+Sam:  pad press left
+Sam:  pad press left
+Sam:  pad press a
+Sam:  pad press down
+Sam:  pad press left
+Sam:  pad press left
+Sam:  pad press left
+Sam:  pad press left
+Sam:  pad press a
+Sam:  wait .2
+Sam:  shot 2_password
+Sam:  pad press menu
+Sam:  wait .3
+Sam:  pad press down
+Sam:  pad press a
+Sam:  wait until screen == lobby 20
+Sam:  assert room == Sofa
+Sam:  assert password == toys
+Alex: pad press right
+Alex: pad press right
+Alex: pad press a
+Alex: wait .6
+Alex: assert screen == join
+Alex: wait until rooms == 1 60
+Alex: wait .4
+Alex: shot 3_list
+# the room has the highlight by itself. It asks for the password: a wrong one first
+Alex: pad press a
+Alex: wait .5
+# our own keyboard is there already: the first question opens it. After a wrong password it stays away, so that he can read why
+Alex: shot 4_asked
+Alex: pad press a
+Alex: pad press right
+Alex: pad press right
+Alex: pad press right
+Alex: pad press right
+Alex: pad press a
+Alex: pad press left
+Alex: pad press left
+Alex: pad press left
+Alex: pad press a
+Alex: pad press down
+Alex: pad press down
+Alex: pad press right
+Alex: pad press right
+Alex: pad press right
+Alex: pad press right
+Alex: pad press right
+Alex: pad press a
+Alex: wait .2
+Alex: shot 5_typing
+Alex: pad press menu
+Alex: wait 1
+Alex: wait until net_state != finding 30
+Alex: wait 2
+Alex: shot 6_wrong
+Alex: assert screen == join
+Alex: pad press a
+Alex: wait .3
+Alex: pad press x
+Alex: pad press down
+Alex: pad press left
+Alex: pad press left
+Alex: pad press left
+Alex: pad press a
+Alex: wait .2
+Alex: shot 7_again
+Alex: pad press menu
+wait until players == 2 40
+wait until screen == lobby 5
+Alex: assert password == toys
+wait .5
+# talking in the lobby: the button on the d-pad, held
+Alex: pad hold up
+Alex: wait 1
+Alex: print talk_mine talk_here
+Alex: assert talk_mine == 1
+Alex: pad release up
+Alex: wait .4
+Alex: assert talk_mine == 0
+shot 8_lobby
+Sam:  pad press a
+wait until phase == Prep 30
+wait until screen == none 10
+wait 1.5
+shot 9_first_break
+pad press y .8
+wait until phase == Fight 30
+bot fight
+wait 5
+shot 10_wave_1
+wait until phase == Prep 300
+bot off
+assert wave == 2
+Sam:  wave 2 prep
+meet break 0
+wait .5
+Sam:  money 30000
+Sam:  teleport gun_laptop 1.1
+Sam:  player 1 money 30000
+Sam:  player 1 teleport tech_laptop 1.1
+meet at_guns 0
+wait .6
+Sam:  pad press x .6
+Sam:  wait .5
+Sam:  assert screen == shop
+Sam:  pad press a
+Sam:  wait .4
+Sam:  pad press rb
+Sam:  wait .4
+Sam:  pad press lb
+Sam:  wait .4
+Sam:  pad press left
+Sam:  wait .4
+Sam:  pad press down
+Sam:  wait .4
+Sam:  pad press down
+Sam:  wait .4
+Sam:  pad press a
+Sam:  wait .4
+Sam:  pad press a
+Sam:  wait .4
+Sam:  shot shop_guns
+Sam:  print weapon1 weapon2 money frags claymores
+Sam:  assert claymores >= 1
+Sam:  assert money < 30000
+Sam:  pad press b
+Sam:  wait .3
+Sam:  assert screen == none
+Alex: pad press x .6
+Alex: wait .5
+Alex: assert screen == shop
+Alex: pad press down
+Alex: wait .4
+Alex: pad press a
+Alex: wait .4
+Alex: shot shop_support
+Alex: print callin1 callin2 money
+Alex: assert callin1 != None
+Alex: assert money < 30000
+Alex: pad press b
+Alex: wait .3
+Alex: assert screen == none
+meet done_guns 0
+wait .5
+Sam:  wave 2 prep
+Sam:  money 30000
+Sam:  teleport tuneup_bench 1.1
+Sam:  player 1 money 30000
+Sam:  player 1 teleport armor_counter 1.1
+meet at_bench 0
+wait .6
+Sam:  pad press x .6
+Sam:  wait .5
+Sam:  assert screen == shop
+Sam:  pad press down
+Sam:  wait .4
+Sam:  pad press a
+Sam:  wait .4
+Sam:  shot shop_bench
+Sam:  print tier money
+Sam:  assert tier >= 1
+Sam:  pad press b
+Sam:  wait .3
+Sam:  assert screen == none
+Alex: pad press x .6
+Alex: wait .5
+Alex: assert screen == shop
+Alex: pad press a
+Alex: wait .4
+Alex: pad press right
+Alex: wait .4
+Alex: pad press a
+Alex: wait .4
+Alex: shot shop_pharmacy
+Alex: print plates medkits money
+Alex: assert plates >= 1
+Alex: assert money < 30000
+Alex: pad press b
+Alex: wait .3
+Alex: assert screen == none
+meet done_bench 0
+wait .5
+Sam:  wave 2 prep
+Sam:  money 30000
+Sam:  teleport claw_machine 1.1
+Sam:  player 1 money 3000
+Sam:  player 1 teleport atm 1.1
+meet at_claw 0
+wait .6
+Sam:  pad press x .6
+Sam:  wait .5
+Sam:  assert screen == shop
+Sam:  pad press a
+Sam:  wait .4
+Sam:  wait 4
+Sam:  wait .4
+Sam:  shot shop_claw
+Sam:  print money weapon1 weapon2
+Sam:  assert money < 30000
+Sam:  pad press b
+Sam:  wait .3
+Sam:  assert screen == none
+Alex: pad press x .6
+Alex: wait .5
+Alex: assert screen == shop
+Alex: pad press right
+Alex: wait .4
+Alex: pad press a
+Alex: wait .4
+Alex: shot shop_atm_send
+Alex: wait .4
+Alex: pad press a
+Alex: wait .4
+Alex: shot shop_atm
+Alex: print money
+Alex: assert money < 3000
+Alex: pad press b
+Alex: wait .3
+Alex: pad press b
+Alex: wait .3
+Alex: assert screen == none
+meet done_claw 0
+wait .5
+Sam:  wave 2 prep
+Sam:  money 30000
+Sam:  teleport buy_station 1.1
+Sam:  player 1 money 3000
+Sam:  player 1 teleport vending 1.1
+meet at_service 0
+wait .6
+Sam:  pad press x .6
+Sam:  wait .5
+Sam:  assert screen == shop
+Sam:  pad press down
+Sam:  wait .4
+Sam:  pad press a
+Sam:  wait .4
+Sam:  shot shop_service
+Sam:  print money plates
+Sam:  assert money < 30000
+Sam:  pad press b
+Sam:  wait .3
+Sam:  assert screen == none
+Alex: pad press x .9
+Alex: wait .5
+Alex: shot shop_vending
+Alex: print drink
+Alex: assert drink > 0
+Alex: assert screen == none
+meet done_service 0
+wait .5
+Sam:  wave 2 prep
+# Alex changes the style of the display in the pause
+Alex: pad press menu
+Alex: wait .5
+Alex: assert screen == pause
+Alex: shot 11_pause
+Alex: pad press down
+Alex: pad press a
+Alex: wait .4
+Alex: assert screen == settings
+Alex: pad press rb
+Alex: pad press rb
+Alex: pad press rb
+Alex: pad press rb
+Alex: wait .3
+Alex: pad press down
+Alex: pad press right
+Alex: pad press right
+Alex: wait .4
+Alex: shot 12_settings
+Alex: pad press b
+Alex: wait .4
+Alex: assert screen == pause
+Alex: pad press b
+Alex: wait .5
+Alex: assert screen == none
+Alex: shot 13_other_style
+# Alex leaves the match and comes back
+Alex: print money weapon1 weapon2 callin1
+Alex: pad press menu
+Alex: wait .5
+Alex: pad press down
+Alex: pad press down
+Alex: pad press down
+Alex: pad press down
+Alex: pad press down
+Alex: pad press a
+Alex: wait .4
+Alex: shot 14_leave
+Alex: pad press left
+Alex: pad press a
+Alex: wait until mode == none 15
+Sam:  wait until players == 1 20
+Alex: wait .6
+Alex: assert screen == main
+Alex: shot 15_main
+Alex: pad press a
+Alex: wait .6
+Alex: assert screen == join
+Alex: wait until rooms == 1 40
+Alex: wait .4
+Alex: shot 16_recent
+Alex: pad press a
+wait until players == 2 40
+Alex: wait until screen == none 20
+wait 1
+Alex: print money weapon1 weapon2 callin1 wave
+Alex: assert callin1 != None
+shot 17_back
+# Sam closes the room, Alex reads that, takes "Close" instead of "Join again" and goes back to the main menu
+Sam:  pad press menu
+Sam:  wait .5
+Sam:  shot 18_pause
+Sam:  pad press down
+Sam:  pad press down
+Sam:  pad press down
+Sam:  pad press down
+Sam:  pad press down
+Sam:  pad press a
+Sam:  wait .4
+Sam:  shot 19_close
+Sam:  pad press left
+Sam:  pad press a
+Sam:  wait until mode == none 15
+Alex: wait until mode == none 20
+wait .8
+shot 20_end
+Alex: pad press right
+Alex: pad press a
+Alex: wait .5
+Alex: assert screen == join
+Alex: pad press b
+Alex: wait .5
+print screen
+assert screen == main

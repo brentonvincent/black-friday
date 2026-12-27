@@ -1,0 +1,11 @@
+# Alone: the first time you go down there is a second wind only if you have it, otherwise the shift is over.
+load test 1
+start
+wave 1
+wait 1
+kill me
+wait 0.5
+assert downs == 1
+assert stance != Stand
+wait until over == 1 90
+assert phase == Defeat

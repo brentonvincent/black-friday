@@ -1,0 +1,31 @@
+# The host goes on to another map while a guest is still getting this one: the guest goes there with him. When the room comes back to it the question is there again, and what has arrived stays.
+# Played by tools/test_maps.py, which makes the finished games: Sam has the map, Alex has not.
+folders: Sam whole, Alex bare
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  set map carrier
+Sam:  wait 3
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until map_step == offer 40
+Alex: update yes
+Alex: wait until map_got > 6000000 40
+meet half 0
+Sam:  set map store
+Sam:  assert map == store
+Alex: wait until map_step == none 20
+Alex: wait until here == 1 20
+Alex: assert map == store
+Alex: assert screen == lobby
+Sam:  wait until players == 2 20
+meet both
+wait 1
+Sam:  set map carrier
+Alex: wait until map_step == offer 40
+Alex: assert mode == guest
+Alex: assert map_got > 6000000
+Alex: update yes
+Alex: wait until map == carrier 60
+Alex: wait until here == 1 20
+Sam:  wait until players == 2 20
+meet there

@@ -1,0 +1,43 @@
+# The walkie-talkie as both players see it: Sam's line is open and he talks, Alex holds the key and talks; in an aisle, in the menu, where a click mutes, and what a player reads whose microphone hears nothing.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  set pretend talker 0
+Alex: set pretend talker 1
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 90
+Sam:  start
+wait until phase == Prep 20
+Sam:  wave 3 prep
+Sam:  give bulk_buy
+Sam:  player 1 give assembly_required reddot grip
+Sam:  teleport -21 0 20.5 90 0
+Sam:  player 1 teleport -23.6 0 20.05 -90
+wait 1
+Sam:  look at -23.6 1.35 20.1
+Alex: look at -21 1.35 20.4
+Sam:  press radio
+Alex: hold radio
+wait 2.2
+wait until talk_who == 3 5
+shot talk together
+Alex: press Escape
+wait 1
+shot talk_menu together
+Alex: press Escape
+release radio
+Sam:  press radio
+wait .5
+Alex: set pretend silence
+Alex: hold radio
+wait 5
+Alex: assert talk_trouble has "hears no voice"
+Alex: release radio
+wait 2.5
+# he tries again: a new press begins anew, and he reads it a second time
+Alex: hold radio
+wait 1
+Alex: assert talk_trouble == none
+wait 4
+Alex: assert talk_trouble has "hears no voice"
+shot hint together
+Alex: release radio

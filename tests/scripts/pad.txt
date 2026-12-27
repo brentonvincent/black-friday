@@ -1,0 +1,61 @@
+# A whole evening with nothing but the controller: found, asked, accepted, menu, match, wave 1 and 2, pause, lost, back again. The thumbs are those of a person (hand stick).
+load store 1
+menu main
+pad found
+wait 3
+assert pad == 0
+pad press rt
+wait .5
+shot pad_1_asked
+pad press a
+wait .5
+assert pad == 1
+assert screen == main
+shot pad_2_menu
+pad press up
+wait .2
+pad press a
+wait 1.5
+assert screen == none
+assert phase == Prep
+shot pad_3_match
+pad press y 1.1
+wait .5
+assert timer < 8
+hand stick 5
+wait until phase == Fight 60
+wait until kills >= 1 90
+assert pad_used == 1
+shot pad_4_fight
+wait until wave == 2 240
+hand off
+pad release all
+assert phase == Prep
+pad press menu
+wait .5
+assert screen == pause
+pad press b
+wait .3
+assert screen == none
+wait until act == None 10
+pad hold rt
+wait frames 4
+assert rumble > 0
+pad lost
+wait .3
+assert rumble == 0
+print ammo
+shot pad_5_lost
+wait 1
+assert pad == 1
+assert pad_found == 0
+pad back
+wait .3
+pad press rt .2
+wait frames 2
+assert pad_used == 1
+pad press y 1.1
+hand stick 6
+wait until phase == Fight 60
+wait until wave == 3 240
+print kills headshots health downs

@@ -1,0 +1,53 @@
+# The whole way as a player goes it, with the mouse: Alex clicks the room with the newer version in the list, types the password, clicks "Get it", and is back in that room with the new version. With pictures of both.
+# Needs finished games with all their data: tools/test_update.py build/<role> update_screens --old 1.2 --new dist/BlackFriday
+options: --homes normal,same --rate 100 --delay 5 --limit 180
+folders: Sam 1.3, Alex 1.2
+after: Alex 1.3
+load store 7
+menu main
+wait .5
+Sam:  click 656 936
+Sam:  wait .4
+Sam:  click 960 781
+Sam:  wait .5
+Sam:  assert screen == lobby
+Sam:  print room password name
+Alex: click 900 936
+Alex: wait until rooms == 1 20
+Alex: wait .5
+Alex: shot 1_list
+Alex: click 600 284
+Alex: wait .4
+Alex: text {password}
+Alex: wait .3
+Alex: press Return
+Alex: wait until update == offer 30
+Alex: wait .4
+Alex: shot 2_question
+Alex: click 745 639
+Alex: wait until update_got > 40000000 60
+Alex: shot 3_on_its_way
+Sam:  wait until giving != none 60
+Sam:  wait 3
+Sam:  shot 3_on_its_way_host
+Alex: wait until update == ready 400
+Alex: shot 4_ready
+Alex: update restart
+Alex: load store 7
+Alex: menu main
+Alex: update back
+wait until players == 2 90
+Alex: wait 1
+Alex: assert version != 1.2
+Alex: assert screen == lobby
+shot 5_together
+Sam:  start
+wait until phase == Prep 20
+wait 1
+Sam:  teleport -21 0 20 90
+Sam:  player 1 teleport -25 0 20 -90
+meet face_to_face 0
+wait .5
+Sam:  look at -25 1.4 20
+Alex: look at -21 1.4 20
+shot 6_match

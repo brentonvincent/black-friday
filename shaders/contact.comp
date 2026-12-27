@@ -1,0 +1,22 @@
+#version 460
+// Shadows of moving things without rays: every body stands for a handful of balls that follow its bones, everything else for a box. See contact.glsl.
+#include "common.glsl"
+#include "black.glsl"
+#include "rt_shared.h"
+PUSH(PushRt)
+#define W p.world.w
+bool ball_hit(GpuBall b, bool box, vec3 o, vec3 d, float far, out float t) {
+    vec3 q = xf_point(b.r0, b.r1, b.r2, o), v = xf_dir(b.r0, b.r1, b.r2, d);
+    if (box) { vec3 k = 1.0 / (v + vec3(equal(v, vec3(0.0))) * 1e-9), a = (-1.0 - q) * k, e = (1.0 - q) * k, lo = min(a, e), hi = max(a, e); t = max(max(lo.x, lo.y), lo.z); float end = min(min(hi.x, hi.y), hi.z); return end > max(t, 0.0) && t < far && t > 0.0; }      // from inside: no shadow, or everything in a cart would be black
+    float a = dot(v, v), h = dot(q, v), k = dot(q, q) - 1.0, s = h * h - a * k; if (s <= 0.0 || k <= 0.0) return false; t = (-h - sqrt(s)) / a; return t > 0.0 && t < far;
+}
+bool moving_between(vec3 o, vec3 d, float far, uint who, vec3 rnd, out float t) {
+    t = far; bool any_hit = false;
+    for (int j = 0; j < 4; j++) {
+        uint i = who >> (j * 8) & 255u; if (i == 255u) break; GpuCaster k = W.casters.v[i]; vec3 e = k.center - o; float m = clamp(dot(e, d), 0.0, far); if (dot(e, e) - 2.0 * m * dot(e, d) + m * m > k.radius * k.radius || (k.solid < 1.0 && fract(rnd.x * 7.13 + rnd.y * 3.7) > k.solid)) continue;
+        for (uint n = 0u; n < min(k.count, 16u); n++) { float s; if (ball_hit(W.balls.v[k.first + n], k.box > 0.5, o, d, far, s) && s < t) { t = s; any_hit = true; } }
+    }
+    return any_hit;
+}
+bool level_between(vec3 o, vec3 d, float far) { return false; }      // nobody knows without rays; shade() never takes away more than there is
+#include "contact.glsl"

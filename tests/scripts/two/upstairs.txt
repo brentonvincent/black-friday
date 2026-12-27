@@ -1,0 +1,46 @@
+# The map with two floors, for the host and his guest at the same moment: Sam on the ground, Alex on a walkway above him, then the other way round. Each sees the other one, the enemies and the mark with a small arrow up or down, on the small and on the big map. At the end one of them is down on the other floor.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 90
+Sam:  start
+wait until phase == Prep 20
+meet both_there 1
+wait .5
+Sam:  god all
+Sam:  wave 5
+wait 1
+Sam:  teleport 12 0 2 60 0
+Sam:  player 1 teleport 19.5 3.2 -6 90
+Sam:  spawn assault 2 at 10 0 -8
+Sam:  spawn looter 1 at 15 0 -5
+wait .6
+Alex: look at 10 .8 -8
+Alex: press ping
+Sam:  look at 19.5 4 -6
+wait .5
+shot small_map
+hold scoreboard
+wait .8
+shot big_map
+release scoreboard
+wait .3
+Sam:  teleport 19.5 3.2 -6 90 0
+Sam:  player 1 teleport 12 0 2 60
+wait .4
+Sam:  look at 10 .8 -8
+Alex: look at 19.5 4 -6
+wait .5
+shot changed
+hold scoreboard
+wait .8
+shot changed_big
+release scoreboard
+wait .3
+# the guest goes down on the ground, the host stands above him: his sign points down
+Sam:  god off
+Sam:  player 1 kill me
+Alex: wait until stance == Downed 15
+Sam:  look at 12 1 2
+wait .8
+shot friend_below

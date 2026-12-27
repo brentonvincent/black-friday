@@ -1,0 +1,45 @@
+# The two attack helicopters of wave 10 on two screens and a bad line: at the same moment both players see them at the same place, the men on their ropes, one that falls and burns, and its wreck.
+options: --delay 60 --jitter 15 --loss 2 --size 1280x720
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 30
+Sam:  start
+wait until phase == Prep 20
+meet begun 0
+Sam:  god all
+Sam:  wave 10
+wait until phase == Fight 15
+Sam:  teleport 1 0 29 180 0
+Sam:  player 1 teleport -5 0 29 180 0
+meet placed 1
+wait until count.AttackHeli >= 2 60
+wait 9
+look attackheli
+shot attack
+Sam:  kill looter
+Sam:  kill assault
+Sam:  kill riot
+wait 4
+Sam:  kill looter
+Sam:  kill assault
+Sam:  kill riot
+Sam:  kill dog
+wait until count.Paratrooper >= 1 60
+cam attackheli 14 1
+shot ropes 1
+cam off
+watch VehicleDown Explosion
+meet before 1
+wait .6
+Sam:  kill attackheli
+wait until seen.VehicleDown >= 1 20
+wait .8
+cam attackheli 17 3
+shot falls 0
+wait until seen.Explosion >= 1 20
+wait 3
+cam attackheli 11 2.6
+shot wreck
+print count.AttackHeli vram_mb gpu_ms cpu_ms ping loss
+meet end 1

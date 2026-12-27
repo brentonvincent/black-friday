@@ -1,0 +1,18 @@
+#version 460
+// Light that reaches a texel from everything it can see: walls, floors and goods that were lit in the last round, and the sky.
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "bake_trace.glsl"
+void main() {
+    ivec2 c = ivec2(gl_GlobalInvocationID.xy) + ivec2(p.x, p.y); vec4 at = texelFetch(t2d[W.tex_pos], c, 0); if (at.w < 0.5) return;
+    vec4 nn = texelFetch(t2d[W.tex_nrm], c, 0); vec3 n = oct_decode(nn.xy), ng = oct_decode(nn.zw), o = at.xyz + ng * 0.004, a, b, dir = vec3(0.0); basis(n, a, b); float bad = 0.0;
+    Groups e = Groups(vec4[4](vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0))); vec2 start = seed2(uvec2(c), 5u); vec3 salt = vec3(hash_f(uvec2(c), 91u), hash_f(uvec2(c), 92u), hash_f(uvec2(c), 93u));
+    for (uint s = 0u; s < p.count; s++) {
+        vec2 u = r2(p.first + s, start); float r = sqrt(u.x), t = u.y * 2.0 * PI; vec3 d = normalize(a * (r * cos(t)) + b * (r * sin(t)) + n * sqrt(max(1.0 - u.x, 0.0))); if (dot(d, ng) < 0.01) d = normalize(d + ng * (0.02 - dot(d, ng)));
+        Hit h; Groups q; if (!trace(o, d, 0.0, 300.0, SEE_ALL, h)) { q = Groups(vec4[4](vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0))); add_sky(q, d, PI); for (int k = 0; k < 4; k++) e.g[k] += q.g[k]; dir += d * weigh(q); continue; }
+        if (!hit_light(h, o, d, fract(salt + float(p.first + s) * vec3(0.8191725134, 0.6710436067, 0.5497004779)), q)) { bad += h.t < 4.0 ? 1.0 : 0.0; continue; }
+        for (int k = 0; k < 4; k++) e.g[k] += q.g[k]; dir += d * weigh(q); e.g[0].x += ambient(h.t);
+    }
+    float w = 1.0 / float(p.round + 1u), f = 1.0 / float(p.count);
+    for (int k = 0; k < 4; k++) imageStore(i2d[W.ind[k]], c, mix(imageLoad(i2d[W.ind[k]], c), e.g[k] * f, w));
+    imageStore(i2d[W.ind[BAKE_DIR]], c, mix(imageLoad(i2d[W.ind[BAKE_DIR]], c), vec4(dir, bad) * f, w));
+}

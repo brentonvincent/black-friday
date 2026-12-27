@@ -1,0 +1,8 @@
+#version 460
+// Shadows of moving things with rays, see contact.glsl.
+#include "common.glsl"
+#include "black.glsl"
+#include "rt.glsl"
+bool moving_between(vec3 o, vec3 d, float far, uint who, vec3 rnd, out float t) { t = 0.0; if (uint64_t(W.moving) == 0ul) return false; Hit h; if (!rt_trace(true, o, d, 0.02, far, RT_SHADOW, h)) return false; t = h.t; return true; }
+bool level_between(vec3 o, vec3 d, float far) { return rt_blocked(false, o, d, 0.03, far, 0xffu); }
+#include "contact.glsl"

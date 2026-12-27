@@ -1,0 +1,69 @@
+# Round a corner: the same place straight, leaning to one side and to the other, and how a friend looks who does it.
+load store 7
+start
+wait until phase == Prep 20
+god
+give assembly_required reddot grip tier 2
+teleport -6 0 -9 180 0
+wait .5
+hold callin_e
+wait .4
+assert lean == 0
+release callin_e
+hold aim
+wait .6
+assert lean == 0
+shot leaning_1_straight
+hold callin_e
+wait .5
+assert lean > .98
+shot leaning_2_right
+release callin_e
+wait .5
+assert lean < .02
+release aim
+teleport -6 0 22.8 180 0
+hold aim
+hold callin_q
+wait .6
+assert lean < -.98
+shot leaning_3_left
+release all
+wait .6
+assert lean == 0
+# with the controller: one press goes out, the same one comes back
+pad on
+pad hold lt
+wait .5
+pad press left
+wait .5
+assert lean < -.98
+pad press left
+wait .5
+assert lean == 0
+pad press right
+wait .5
+assert lean > .98
+pad release lt
+wait .6
+assert lean == 0
+pad off
+# how it looks from outside
+teleport -21 0 20.2 90 0
+friend ahead 3
+wait .4
+cam -21.6 1.45 20.2 90 -4 50
+shot leaning_4_friend_straight
+friend ahead 3 lean right
+wait .4
+shot leaning_5_friend_right
+friend ahead 3 lean left
+wait .4
+shot leaning_6_friend_left
+friend ahead 3 crouch lean right
+wait .4
+shot leaning_7_friend_crouched
+friend ahead 3 lean right
+wait .4
+cam -26.4 1.45 20.2 270 -4 50
+shot leaning_8_friend_behind

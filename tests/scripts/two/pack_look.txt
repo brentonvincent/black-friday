@@ -1,0 +1,42 @@
+# How it looks when a guest lacks the map of the room: his page of maps, the question, the map on its way, the lobby of both, the first moment there. With pictures.
+# Needs a finished game with all its data: tools/test_maps.py build/<role> --game dist/BlackFriday
+options: --homes normal,same --rate 100 --delay 5 --limit 240
+folders: Sam whole, Alex bare
+load store 7
+menu main
+wait .5
+Alex: menu maps
+Alex: wait 1
+Alex: shot 1_maps
+Alex: menu join
+Sam:  host "Sam's store" "mop-bucket-27"
+Sam:  set map carrier
+Sam:  wait 3
+meet open 0
+Alex: join "Sam's store" "mop-bucket-27" wait 0
+Alex: wait until map_step == offer 60
+Alex: wait .5
+Alex: print update_text
+Alex: shot 2_question
+Sam:  wait until coming == Alex 60
+Sam:  wait .5
+Sam:  shot 2_question
+Alex: update yes
+Alex: wait until map_got > 40000000 60
+Alex: shot 3_on_its_way
+Sam:  wait until giving has "is getting the map from you" 60
+Sam:  wait 1.5
+Sam:  shot 3_on_its_way
+Alex: wait until here == 1 200
+Alex: assert map == carrier
+Alex: wait 1.5
+Alex: shot 4_lobby
+Sam:  wait until players == 2 300
+Sam:  wait 1.5
+Sam:  shot 4_lobby
+meet lobby
+Sam:  start
+wait until phase == Prep 30
+wait 3
+shot 5_there
+meet there

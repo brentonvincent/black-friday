@@ -1,0 +1,40 @@
+#version 460
+// All the rain of one picture: drops close to the eye, a thinner curtain farther away, splashes on everything under the sky, water running off the edges of roofs. Nothing is remembered: where a drop is follows
+// from its number and the time. Drops fill a box that goes with the camera; inside it they stay where they are in the world, so walking through rain feels right.
+#include "fx_light.glsl"
+#include "rain.glsl"
+PUSH(PushRain)
+layout(local_size_x = 64) in;
+vec3 light_through(vec3 pos, bool splash) {                 // water bends light: a drop is brightest with the lamp behind it, and shows some of all the light around it
+    AirLight a = light_in_air(pos); vec3 view = normalize(pos - G.cam); float c = dot(view, a.dir); return a.around + a.main * (0.30 + 2.4 * pow(max(c, 0.0), 6.0) + (splash ? 0.0 : 0.5 * sq(max(-c, 0.0))));
+}
+void put(vec3 pos, float size, vec3 axis, float age, float cover, uint kind, float seed) {
+    vec4 h = G.vp * vec4(pos + axis * 0.5, 1.0); if (h.w < 0.3 || cover < 0.004) return;
+    vec2 room = h.w + (length(axis) + size) * vec2(G.proj_x, G.proj_y); if (abs(h.x) > room.x || abs(h.y) > room.y) return;
+    p.out_.v[atomicAdd(p.args.v[1], 1u)] = GpuRain(pos, size, axis, age, pack_shared(min(light_through(pos + axis * 0.5, kind == RAIN_SPLASH), vec3(400.0))), cover, kind, seed);
+}
+void streak(uint i, vec3 box, vec3 mid, float width, float cover, float trail) {
+    vec3 r = vec3(hash_f(uvec2(i, 1u), 11u), hash_f(uvec2(i, 2u), 23u), hash_f(uvec2(i, 3u), 37u)); float own = 0.85 + 0.3 * hash_f(uvec2(i, 4u), 41u);
+    vec3 at = mid + (fract(r + (p.fallen * vec3(1.0, own, 1.0) - mid) / box) - 0.5) * box; if (!under_sky(at, 0.05)) return;
+    float away = length(at - G.cam); vec3 edge = abs(at - mid) / box * 2.0; float k = smoothstep(0.5, 1.4, away) * (1.0 - smoothstep(0.8, 1.0, max(edge.x, edge.z)));
+    put(at, width * mix(0.8, 1.3, r.x), -(p.speed * vec3(1.0, own, 1.0) - p.cam_speed) * p.open * trail, 0.0, cover * k, RAIN_STREAK, r.y);
+}
+void splash(uint i, float box, vec2 mid) {
+    float t = G.time / 0.42 + hash_f(uvec2(i, 5u), 43u), turn = floor(t), f = (t - turn) / 0.36; if (f >= 1.0) return;
+    vec2 r = vec2(hash_f(uvec2(i, uint(int(turn))), 47u), hash_f(uvec2(i, uint(int(turn))), 53u)), at = mid + (fract(r - mid / box) - 0.5) * box; float y = first_under_sky(at), away = length(vec3(at.x, y, at.y) - G.cam);
+    if (abs(y - G.cam.y) > 7.0 || away < 0.7 || abs(first_under_sky(at + vec2(0.17, 0.0)) - y) > 0.12 || abs(first_under_sky(at + vec2(0.0, 0.17)) - y) > 0.12) return;      // not on slopes and edges: there the picture from above does not know the height well enough
+    vec2 edge = abs(at - mid) / box * 2.0; put(vec3(at.x, y, at.y), mix(0.035, 0.12, sq(r.y) * r.y), vec3(0.0), f, 0.50 * (1.0 - smoothstep(0.7, 1.0, max(edge.x, edge.y))), RAIN_SPLASH, r.x);
+}
+void drip(GpuDrip d, uint k) {                              // up to four drops of one place are in the air at the same time
+    float fall = sqrt(2.0 * max(d.at.y - d.low, 0.1) / 9.8), wait = max(mix(0.10, 0.8, sq(d.seed)) / max(p.rain, 0.2), (fall + 0.16) / 4.0), t = G.time + d.seed * 97.0, n = floor(t / wait) - float(k), age = t - n * wait, r = hash_f(uvec2(uint(int(n)), uint(d.seed * 65535.0)), 59u);
+    age += (r - 0.5) * wait * 0.8; if (age < 0.0) return; vec3 at = d.at + vec3(sin(r * 31.0), 0.0, cos(r * 47.0)) * 0.03;
+    if (age < fall) { float v = 9.8 * age; at.y -= 4.9 * age * age; put(at, mix(0.0045, 0.0085, r), vec3(0.0, max(v * p.open, 0.012), 0.0) + p.cam_speed * p.open, 0.0, 0.95, RAIN_STREAK, r); }
+    else if (age < fall + 0.17) put(vec3(at.x, d.low, at.z), mix(0.12, 0.20, r), vec3(0.0), (age - fall) / 0.17, 0.95, RAIN_SPLASH, r);
+}
+void main() {
+    uint i = gl_GlobalInvocationID.x; vec2 ahead = normalize(G.cam_fwd.xz + 1e-5);
+    if (i < p.near) { vec3 box = vec3(13.0, 9.0, 13.0); streak(i, box, G.cam + vec3(ahead.x * 4.5, 1.5, ahead.y * 4.5), 0.0021, 0.42, 1.0); return; } i -= p.near;
+    if (i < p.far) { vec3 box = vec3(44.0, 14.0, 44.0); streak(i + 65536u, box, G.cam + vec3(ahead.x * 18.0, 4.0, ahead.y * 18.0), 0.0055, 0.34, 1.6); return; } i -= p.far;
+    if (i < p.splash) { splash(i, 20.0, G.cam.xz + ahead * 6.5); return; } i -= p.splash;
+    if (i < p.drip_count * 4u) { GpuDrip d = p.drips.v[i >> 2]; vec3 to = d.at - G.cam; if (dot(to, to) < 1100.0) drip(d, i & 3u); }
+}

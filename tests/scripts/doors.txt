@@ -1,0 +1,6 @@
+# A player walks out through every door of the store and back in again.
+load store 1
+start
+god
+wave 1 prep
+doors

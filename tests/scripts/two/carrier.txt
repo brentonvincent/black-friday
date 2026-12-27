@@ -1,0 +1,45 @@
+# Two players on the floating base: the host picks the map in the lobby, both fight a wave on two decks, one of them falls off and comes back. Five times both have to see the same.
+load store 7
+Sam:  host "Sam's store" "mop-bucket-27"
+Alex: join "Sam's store" "mop-bucket-27"
+wait until players == 2 30
+Sam:  set map carrier
+wait until map == carrier 40
+wait until players == 2 40
+meet moved
+Sam:  start
+wait until phase == Prep 20
+meet begun 1
+Sam:  give assembly_required reddot
+Sam:  player 1 give bulk_buy
+Sam:  god all
+Sam:  wave 3
+wait until phase == Fight 15
+bot fight
+meet one 10
+meet two 8
+Sam:  blackout
+meet three 5
+Sam:  blackout off
+meet four 6
+wait until killed >= 3 90
+bot off
+meet fought 0
+Sam:  wave 4 prep
+Sam:  god off
+wait until phase == Prep 15
+meet over 2
+assert alive == 0
+Sam:  player 1 teleport 29.2 0 23 -90 0
+Alex: wait .5
+Alex: assert y > -1
+Alex: look -90 0
+Alex: move 0 1 1.5
+Alex: wait until y < -9 6
+Alex: print x y z health
+Alex: wait until y > -8 8
+Alex: wait .5
+Alex: assert grounded == 1
+Alex: assert health <= 60
+meet back 2
+print money kills alive killed player0.money player1.money player1.health
