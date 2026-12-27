@@ -33,17 +33,17 @@ This puts the game into `~/Games/BlackFriday` and adds it to your app launcher. 
 | | |
 |---|---|
 | ![A fight at the checkouts](pictures/store.jpg) | ![Cloud Storage at sunset](pictures/cloud_storage.jpg) |
-| ![Night on the landing deck](pictures/landing_deck.jpg) | |
+| ![A blackout in the store](pictures/blackout.jpg) | ![Night on the landing deck](pictures/landing_deck.jpg) |
 
 ## Play together
 
-One of you picks **Host Co-op**. The others pick **Join Co-op** and type in the room's name and password, in the same home or over the internet. A room can also be public: then anyone who has the game can join it.
+One of you picks **Host Co-op**, a map and a name for the room. The others pick **Join Co-op** and type in the room's name and password, in the same home or over the internet. A room can also be public: then anyone who has the game can join it.
 
 Everybody in a room needs the same version. If the host of a private room has a newer one, the game offers it to you and gets it straight from the host's computer.
 
 ## What the game sends
 
-Alone it sends nothing. When you host, join or open the Join screen, the computers find each other through public servers (Google and Cloudflare STUN, and the public MQTT servers of HiveMQ, EMQX and Mosquitto). They see your internet address, but not your password or what you play: that is encrypted. The players in your room can find out your internet address, and in a public room that can be anyone.
+Alone it sends nothing. When you host, join or open the Join screen, the computers find each other through public servers (Google and Cloudflare STUN, and the public MQTT servers of HiveMQ, EMQX and Mosquitto). They see your internet address, but not your password or what you play: that is encrypted. If two homes cannot reach each other directly, the encrypted match itself runs through the MQTT servers, with some delay. The players in your room can find out your internet address, and in a public room that can be anyone.
 
 Your voice goes out only while you hold the talk button or have left your line open, and only to the players in your room. Nothing is recorded.
 
