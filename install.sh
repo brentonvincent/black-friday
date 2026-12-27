@@ -14,7 +14,7 @@ main() {
     for p in $(pgrep -x blackfriday || true); do [ "$(readlink "/proc/$p/exe" || true)" != "$game/blackfriday" ] || stop "The game is running. Close it, then run this line again."; done
     mkdir -p "$games"; [ "$(df --output=avail -k "$games" | tail -1)" -gt 4500000 ] || stop "The download needs 4.5 GB of free space in $games."
     tmp="$(mktemp -d "$games/.blackfriday.XXXXXX")"; trap 'rm -rf "$tmp"' EXIT
-    echo "Downloading Black Friday (about SIZE_GB GB) ..."
+    echo "Downloading Black Friday (about 1.3 GB) ..."
     curl -fL --retry 3 --progress-bar -o "$tmp/$file" "$url/$file" || stop "The download did not work. Is the internet there? Then run this line again."
     curl -fsSL --retry 3 -o "$tmp/$file.sha256" "$url/$file.sha256" || stop "The download did not work. Please run this line again."
     (cd "$tmp" && sha256sum --check --status "$file.sha256") || stop "The download arrived damaged. Please run this line again."
