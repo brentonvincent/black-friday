@@ -2,7 +2,7 @@
 #include "platform/pad.h"
 namespace bf {
 namespace {
-struct One { SDL_Gamepad* pad = nullptr; SDL_JoystickID id = 0; };
+struct One { SDL_Gamepad* pad = nullptr; SDL_JoystickID id = 0; u8 backs = 0; std::vector<int> spare, back; std::vector<bool> up; int which = -1; f32 alone = 0; };      // backs: buttons on its back that SDL knows by name. spare: buttons of the device that nobody has a name for, back: those of them that have shown themselves
 std::vector<One> g_all; SDL_JoystickID g_now = 0; bool g_ready = false, g_use = false, g_front = true; f64 g_power_at = 0, g_frame_at = 0, g_shake_end = 0;      // g_now: the one touched last. g_front: the window has the focus
 constexpr f32 WAKES = .45f;                                 // so far a stick has to move before the other controller takes over, or before the hints change: a worn stick that hangs a little must not
 
@@ -25,6 +25,23 @@ void take(InputFrame& in, SDL_JoystickID id) {              // this one counts f
     in.pad.kind = kind_of(o->pad); in.pad.name = name_of(o->pad); LOGI("controller: %s (%s)%s", in.pad.name.c_str(), in.pad.kind == PadKind::Xbox ? "A B X Y" : in.pad.kind == PadKind::PlayStation ? "shapes" : "B A Y X", g_use ? "" : ", not in use");
 }
 void touched(InputFrame& in, SDL_JoystickID id) { take(in, id); in.pad.last = true; }
+// ---- buttons on the back ----
+// SDL knows them by name on a few controllers only. On others they are buttons without a name, among some that only repeat what a trigger or the d-pad says already. A real one is a button that goes down
+// while nothing else on the controller is touched: it counts from then on. In the order of their numbers they are left, right, second left, second right.
+constexpr int BACK[4] = {CODE_PAD + 17, CODE_PAD + 16, CODE_PAD + 19, CODE_PAD + 18};
+void look_behind(One& o) {
+    for (int i = 0; i < 4; i++) if (SDL_GamepadHasButton(o.pad, (SDL_GamepadButton)(SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1 + i))) o.backs |= (u8)(1 << i); if (o.backs) return;
+    SDL_Joystick* j = SDL_GetGamepadJoystick(o.pad); int n = 0; SDL_GamepadBinding** b = j ? SDL_GetGamepadBindings(o.pad, &n) : nullptr; if (!b) return; std::vector<bool> named((size_t)std::clamp(SDL_GetNumJoystickButtons(j), 0, 64));
+    for (int i = 0; i < n; i++) if (b[i]->input_type == SDL_GAMEPAD_BINDTYPE_BUTTON && b[i]->input.button >= 0 && b[i]->input.button < (int)named.size()) named[(size_t)b[i]->input.button] = true; SDL_free(b);
+    for (int i = 0; i < (int)named.size(); i++) if (!named[(size_t)i]) o.spare.push_back(i); o.up.assign(o.spare.size(), false);
+}
+void back_buttons(One& o, InputFrame& in, f32 dt) {
+    in.pad.backs = o.backs; if (o.spare.empty()) return; SDL_Joystick* j = SDL_GetGamepadJoystick(o.pad); int now = -1, n = 0;
+    for (size_t i = 0; i < o.spare.size(); i++) if (!SDL_GetJoystickButton(j, o.spare[i])) o.up[i] = true; else { n++; if (o.up[i] && std::find(o.back.begin(), o.back.end(), o.spare[i]) == o.back.end()) now = o.spare[i]; }      // one that has been down since the beginning hangs
+    bool other = n != 1 || in.pad.lt > .04f || in.pad.rt > .04f || o.back.size() >= 4; for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT && !other && now >= 0; b++) other = SDL_GetGamepadButton(o.pad, (SDL_GamepadButton)b); if (other) now = -1;
+    o.alone = now >= 0 && now == o.which ? o.alone + dt : 0; o.which = now; if (now >= 0 && o.alone > .05f) { for (const int c : BACK) in.key(c, false); o.back.insert(std::upper_bound(o.back.begin(), o.back.end(), now), now); LOGI("controller: button %d is one on the back", now); }
+    for (size_t i = 0; i < o.back.size(); i++) { const bool on = SDL_GetJoystickButton(j, o.back[i]); in.pad.backs |= (u8)(1 << (BACK[i] - CODE_PAD - 16)); if (on && !in.held(BACK[i])) in.pad.last = true; in.key(BACK[i], on); }
+}
 }
 
 bool pad_open() {
@@ -47,7 +64,7 @@ bool pad_event(const SDL_Event& e, InputFrame& in) {
     switch (e.type) {
         case SDL_EVENT_GAMEPAD_ADDED: if (g_ready && !find(e.gdevice.which)) {
             SDL_Gamepad* p = SDL_OpenGamepad(e.gdevice.which); if (!p) { LOGW("a controller that cannot be opened: %s", SDL_GetError()); return true; }
-            g_all.push_back({p, e.gdevice.which}); if (!g_now) take(in, e.gdevice.which); } return true;
+            One o; o.pad = p; o.id = e.gdevice.which; look_behind(o); g_all.push_back(std::move(o)); if (!g_now) take(in, e.gdevice.which); } return true;
         case SDL_EVENT_GAMEPAD_REMOVED: if (One* o = find(e.gdevice.which)) {
             const bool mine = o->id == g_now; LOGI("controller gone: %s", name_of(o->pad).c_str()); SDL_CloseGamepad(o->pad); g_all.erase(g_all.begin() + (o - g_all.data())); if (mine) { g_now = 0; take(in, g_all.empty() ? 0 : g_all[0].id); in.pad.last = false; } } return true;      // another one that lies beside it is found at once, but it counts only when he touches it
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN: if (g_front && find(e.gbutton.which) && CODE_PAD + e.gbutton.button < CODE_PAD_LT) { touched(in, e.gbutton.which); in.key(CODE_PAD + e.gbutton.button, true); } return true;
@@ -62,7 +79,7 @@ void pad_frame(InputFrame& in, bool focused) {
     if (focused != g_front) { if (!focused) { plat_rumble(0, 0, 0); in.release_pad(); } g_front = focused; }
     One* o = find(g_now); if (!o || !focused) { in.pad.left = in.pad.right = {}; in.pad.lt = in.pad.rt = 0; return; }
     in.pad.left = {axis(o->pad, SDL_GAMEPAD_AXIS_LEFTX), -axis(o->pad, SDL_GAMEPAD_AXIS_LEFTY)}; in.pad.right = {axis(o->pad, SDL_GAMEPAD_AXIS_RIGHTX), -axis(o->pad, SDL_GAMEPAD_AXIS_RIGHTY)};
-    in.pad.lt = std::max(0.f, axis(o->pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER)); in.pad.rt = std::max(0.f, axis(o->pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)); in.pad_codes(dt);
+    in.pad.lt = std::max(0.f, axis(o->pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER)); in.pad.rt = std::max(0.f, axis(o->pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)); in.pad_codes(dt); back_buttons(*o, in, dt);
     if (now > g_power_at) { g_power_at = now + 5; int part = -1; SDL_GetGamepadPowerInfo(o->pad, &part); in.pad.battery = part; }
 }
 

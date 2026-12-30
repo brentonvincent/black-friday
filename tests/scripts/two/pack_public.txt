@@ -1,5 +1,4 @@
-# In a public room nobody gets a map from a stranger: a sentence says what the room plays and how to come by it, and the place is free again.
-# Played by tools/test_maps.py, which makes the finished games: Sam has the map, Alex has not.
+# A public room hands out the map that a guest lacks, like a room with a password.
 folders: Sam whole, Alex bare
 load store 7
 Sam:  host "Sam's store" public
@@ -7,11 +6,11 @@ Sam:  set map carrier
 Sam:  wait 3
 meet open 0
 Alex: join "Sam's store" public wait 0
-Alex: wait until mode == none 40
-Alex: print error
-Alex: assert error == "This room plays Cloud Storage. You do not have this map yet. A friend can give it to you in a room with a password."
+Alex: wait until map_step == offer 40
+Alex: assert update_title == "This room plays Cloud Storage. You do not have this map yet."
+Alex: update yes
+Alex: wait until map == carrier 60
+Alex: wait until here == 1 20
 Alex: assert map_step == none
-Alex: assert map == store
-Alex: assert screen == join
-Sam:  wait 3
-Sam:  assert players == 1
+Alex: assert screen == lobby
+Sam:  wait until players == 2 20

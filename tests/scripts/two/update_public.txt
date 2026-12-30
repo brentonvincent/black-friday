@@ -1,18 +1,27 @@
-# A stranger's room never hands out a program: in a public room there is a sentence and no question.
-# Played by tools/test_update.py, which makes the game folders of both versions.
-after: Alex 1.2
+# A public room hands out the newer version, too: what arrives is only taken with the maker's signature, so it does not matter whose computer it comes from. Then the game goes back into the public room by itself.
+# Played by tools/test_update.py, which makes the game folders of both versions. The older one has to be 2.1 at least: before, a public room only had a sentence to say.
+after: Alex 1.3
 load store 7
 Sam:  host "Open house" public
 Sam:  wait 3.5
 meet open 0
+Alex: assert version == 1.2
 Alex: join "Open house" public wait 0
-Alex: wait until net_state == failed 40
-Alex: wait until error has "newer version" 10
-Alex: print error
-Alex: assert error has "This room has a newer version of the game (1.3, yours is 1.2)."
-Alex: assert update == none
-Alex: wait until rooms == 1 30
+Alex: wait until update == offer 40
 Alex: assert mode == none
-Alex: wait 2
-meet read 0
-Sam:  assert players == 1
+Alex: print update_title
+Alex: print update_text
+Alex: update yes
+Alex: wait until update == ready 400
+Alex: update restart
+Alex: load store 7
+Alex: assert version == 1.3
+Alex: update back
+Alex: wait until here == 1 40
+Sam:  wait until players == 2 400
+Sam:  print giving
+meet in 0
+Sam:  start
+meet match 1
+wait 1
+assert players == 2

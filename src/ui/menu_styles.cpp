@@ -36,6 +36,7 @@ void styles_page(MenuState& m, const Sim* s, Settings& cfg, const UiInput& in, U
 }
 void styles_box(MenuState& m, Settings& cfg, Rect r, UiDrawList& d) {
     if (!m.demo) m.demo = hud_demo_create();
+    if (m.g.key_mode && m.g.in.right && m.g.last_focus == ID("look")) m.g.focus_on(ID("lookpic"));      /* the way over there with keys or a controller: from the button that does the same */
     auto h = m.g.item(ID("lookpic"), r); { ClipTo clip(d, r); hud_demo_draw(*m.demo, DEMO_FIGHT, std::min<int>(cfg.hud_style, HUD_STYLES - 1), cfg, r, m.g.dt, d); } frame(d, r, 0, 1, mix(rgba(0xffffff, .30f), rgba(0xffffff, .9f), h.heat));
     if (h.clicked) styles_open(m);
 }

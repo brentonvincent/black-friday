@@ -57,6 +57,7 @@
 #define IF_SKYLIGHT 256u
 #define IF_OUTLINE 512u
 #define IF_MIRRORED 1024u      // negative scale: triangles turn inside out
+#define IF_HEAT_SHIFT 24       // moving things have no lightmap: here the top 8 bits say how warm it is for the heat view (heat.frag), 0 .. 127, + 128 = a friend
 #define IF_LAYERS_SHIFT 24     // with IF_LIGHTMAP on a map whose light is a BLT3 file: the top 8 bits say in which layers this thing has light
 #define IF_FAR 65536u          // land far below or far away under an open sky: no light of the level reaches it, it fades into the haze of the sky
 

@@ -7,6 +7,7 @@ struct Controls {                                           // what the local pl
     f32 yaw = 0, pitch = 0;                                 // where the mouse points; recoil comes on top from the rules
     bool aim_on = false, crouch_on = false;                 // for "press to toggle" settings
     int lean_on = 0;                                        // the controller: leaning to this side until the next press
+    bool slid = false;                                      // he was sliding in the last frame
     bool run = false; f32 run_slack = 0;                    // one press of sprint runs until he stops (Settings::hold_sprint off)
     f32 since_aim = 9; bool aim_was = false, thrust = false;                                // two quick presses of the aim button are the knife. aim_was: what aim_on was before the first one. thrust: the second press is still held, it does not aim
     bool hints = false, score = false;                      // F1 and Tab, for hud_keys()

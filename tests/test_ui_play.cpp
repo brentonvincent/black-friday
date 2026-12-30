@@ -86,7 +86,7 @@ int main(int argc, char** argv) {
     auto arg = [&](int i, f64 other) { return argc > i ? std::atof(argv[i]) : other; };
     if (argc > 2) evening((u64)arg(3, 1), (int)arg(5, 2), (int)arg(4, 1), (f32)arg(2, 120), (f32)arg(6, 16.0 / 9), (f32)arg(7, 1), argc > 8 ? argv[8] : "store");
     else { struct E { int players, wave; f32 shape, size = 1; const char* map = "store"; }; const E e[] = {{2, 1, 16 / 9.f}, {2, 5, 16 / 10.f}, {3, 7, 4 / 3.f}, {2, 9, 21 / 9.f}, {4, 10, 16 / 9.f}, {1, 14, 32 / 9.f}, {2, 15, 5 / 4.f}, {2, 6, 16 / 9.f, 1.3f}, {3, 12, 16 / 10.f, 1.2f}, {2, 3, 16 / 9.f, .75f},
-        {2, 1, 16 / 9.f, 1, "carrier"}, {2, 6, 5 / 4.f, 1, "carrier"}, {3, 9, 21 / 9.f, 1, "carrier"}, {4, 12, 16 / 10.f, 1.3f, "carrier"}, {2, 15, 32 / 9.f, 1, "carrier"}, {2, 4, 16 / 9.f, .75f, "carrier"}}; u64 seed = 3; for (const E& q : e) evening(seed++, q.players, q.wave, 120, q.shape, q.size, q.map); }
+        {2, 1, 16 / 9.f, 1}, {2, 6, 5 / 4.f, 1}, {3, 9, 21 / 9.f, 1}, {4, 12, 16 / 10.f, 1.3f}, {2, 15, 32 / 9.f, 1}, {2, 4, 16 / 9.f, .75f}}; u64 seed = 3; for (const E& q : e) evening(seed++, q.players, q.wave, 120, q.shape, q.size, q.map); }
     for (auto& s : ui_cut) std::printf("cut: '%s'\n", s.c_str());
     std::printf("%d checks, %d failed\n", checks, failed); jobs_shutdown(); return failed ? 1 : 0;
 }

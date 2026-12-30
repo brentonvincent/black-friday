@@ -30,11 +30,12 @@ PlayerCmd controls_read(Controls& c, const InputFrame& in, const Settings& cfg, 
     // Crouch. Toggle: C goes down and stays down, C again, a jump or a sprint stands up. The controller always works like that, except on a ladder: there he slides as long as he holds the button.
     const u32 ducks = (cfg.hold_crouch ? 0 : hit & BTN_CROUCH) | (ladder ? 0 : pad & BTN_CROUCH); if (ducks) c.crouch_on = p.stance == Stance::Slide ? false : !c.crouch_on;
     if (went & BTN_JUMP || (went & BTN_SPRINT && p.stance == Stance::Crouch) || p.stance == Stance::Downed || p.stance == Stance::Dead || (ladder && in.pad.last)) c.crouch_on = false;
+    if (p.stance == Stance::Slide) c.slid = true; else if (std::exchange(c.slid, false) && c.pad.run) c.crouch_on = false;      // the slide is over and he still holds the button to run: up again and on
     if (c.crouch_on || (ladder && pad_ducks)) r.down |= BTN_CROUCH; else if (!cfg.hold_crouch && !(went & BTN_CROUCH)) r.down &= ~(u32)BTN_CROUCH; if (pad & BTN_CROUCH) r.down |= BTN_CROUCH;
 
     if (in.pad.on) { const vec2 w = pad_walk(in, cfg); r.move_x += w.x; r.move_y += w.y; }
     // One press runs until he stops: always with the controller, with a key if he has chosen it. Aiming and firing end it, or he would start to run again between two bursts.
-    if (pad_runs || (!cfg.hold_sprint && hit & BTN_SPRINT)) { c.run = true; c.run_slack = 0; } if (!cfg.hold_sprint) r.down &= ~(u32)BTN_SPRINT;
+    if (pad_runs || (!cfg.hold_sprint && hit & BTN_SPRINT)) { c.run = true; c.run_slack = 0; } if (c.pad.run && !(r.down & (BTN_ADS | BTN_FIRE))) c.run = true; if (!cfg.hold_sprint) r.down &= ~(u32)BTN_SPRINT;
     c.run_slack = r.move_y > .35f && std::fabs(r.move_x) <= r.move_y * 1.3f ? 0.f : c.run_slack + dt; if (c.run_slack > .15f || r.down & (BTN_ADS | BTN_FIRE) || !p.can_fight()) c.run = false; if (c.run) r.down |= BTN_SPRINT;
 
     f32 zoom = player_zoom(p), k = LOOK_PER_COUNT * cfg.sens * lerpf(1.f, cfg.ads_sens, sat(p.ads)) / std::max(1.f, zoom); vec2 turn{-in.look.x * k, (cfg.invert_y ? in.look.y : -in.look.y) * k};

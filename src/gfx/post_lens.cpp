@@ -42,7 +42,7 @@ static void optics(FrameCtx& f) {
         if (!d.viewmodel || !(R.mats[R.subs[d.sub].material].gpu.flags & MF_OPTIC)) continue;
         const GpuInst& i = f.dyn[d.inst - R.map_count]; const u32 kind = kind_of(R.meshes[i.mesh].info.name); if (!kind) continue;
         if (!any) { any = true; Barriers(f.cmd).add(R.final, use::color).add(R.depth, use::sample); Attach col[1] = {{R.final.view, VK_ATTACHMENT_LOAD_OP_LOAD, {}}}; begin_draw(f.cmd, R.final.w, R.final.h_, col); set_depth(f.cmd, false, false, VK_COMPARE_OP_ALWAYS); bind(f.cmd, g_optic); }
-        const PostParams& q = f.in->post; const GpuSub& s = R.subs[d.sub]; PushOptic p{d.inst, kind, (1.f - sat(q.fade_black)) * (1.f - sat(q.flash)) * (1.f - sat(q.blur * 1.4f))}; push(f.cmd, p); vk.CmdDrawIndexed(f.cmd, s.index_count, 1, s.first_index, s.vertex_offset + i.skin_delta, 0);
+        const PostParams& q = f.in->post; const GpuSub& s = R.subs[d.sub]; PushOptic p{d.inst, kind, (1.f - sat(q.fade_black)) * (1.f - sat(q.flash)) * (1.f - sat(q.blur * 1.4f)), kind == 2u ? smooth01(sat(q.heat)) : 0.f, kind == 2u ? sat(q.heat_left) : 1.f, heat_image()}; push(f.cmd, p); vk.CmdDrawIndexed(f.cmd, s.index_count, 1, s.first_index, s.vertex_offset + i.skin_delta, 0);
     }
     if (any) end_draw(f.cmd);
 }

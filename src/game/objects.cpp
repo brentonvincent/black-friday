@@ -200,7 +200,7 @@ void carts_tick(Sim& s, f32 dt) {
             const EnemyDef& d = edef(e.type); EnemyHost& eh = v.eh[enemy_index(s, e)]; const vec3 rel = flat(e.pos - b.pos); const f32 x = std::fabs(dot(rel, right_of(b.yaw))) - b.half.x, z = std::fabs(dot(rel, forward_of(b.yaw))) - b.half.z, ox = std::max(x, 0.f), oz = std::max(z, 0.f);
             if (ox * ox + oz * oz > (d.radius + .12f) * (d.radius + .12f) || s.time - eh.cart_hit < .7 || dot(rel, before) < 0) continue;
             eh.cart_hit = s.time; const vec3 dir = normalize(flat(before)); const bool light = light_enemy(e.type); s.emit({Ev::CartHit, h.by, (i16)i, 1, e.pos + vec3{0, .8f, 0}, dir, fast});
-            hurt_enemy(s, e, (fast - 1.5f) * (light ? 22.f : 12.f), HIT_LIMB, e.pos + vec3{0, .8f, 0}, dir, h.by, WeaponId::None, Hurt::Cart, false); if (e.alive() && light && e.state != EState::Rappel) { e.state = EState::Stagger; e.state_t = -.5f; if (!falls_on(s)) e.vel = dir * fast * .6f; }
+            hurt_enemy(s, e, (fast - 1.5f) * (light ? 22.f : 12.f), HIT_LIMB, e.pos + vec3{0, .8f, 0}, dir, h.by, WeaponId::None, Hurt::Cart, false); if (e.alive() && light && e.state != EState::Rappel && !lame(e)) { e.state = EState::Stagger; e.state_t = -.5f; if (!falls_on(s)) e.vel = dir * fast * .6f; }
             shove_enemy(s, e, dir * 3.f, h.by);
             const f32 keep = light ? .72f : .25f; b.vel.x *= keep; b.vel.z *= keep;
         }
@@ -236,15 +236,19 @@ int sim_drop_pickup(Sim& s, PickupKind k, vec3 pos, int amount) {
 int sim_drop_gun(Sim& s, const WeaponSlot& w, vec3 pos) {
     const int i = w.id == WeaponId::None ? -1 : sim_drop_pickup(s, PickupKind::Gun, pos, 0); if (i >= 0) { s.pickups[i].gun = w; s.pickups[i].ttl = sim_gun_lies_for(w); } return i;
 }
-void drop_loot(Sim& s, const Enemy& e, int pid) {
-    if (e.type == EnemyType::Sentry) return;
+// What he had in his hands: when he dies, or when a leg gives way under him and he draws his pistol.
+void drop_carried(Sim& s, const Enemy& e) {
     // Whoever carried a gun lets go of it: a quarter to half a magazine for those who have the same one, and a spare magazine for whoever picks it up.
     if (e.type != EnemyType::Dog && !is_machine(e.type) && e.gun != WeaponId::None) {
         const f32 a = s.rng.range(0, TAU), r = s.rng.range(.35f, .7f); const vec3 from = e.pos + vec3{0, .4f, 0}; vec3 q = from + vec3{std::cos(a) * r, 0, std::sin(a) * r}; if (s.world.blocked(from, q, COL_BLOCKS_MOVE)) q = from;
         const int mag = wdef(e.gun).mag; sim_drop_gun(s, {e.gun, 0, ATT_FOUND, (u16)std::max(1l, std::lround(mag * s.rng.range(.25f, .5f))), (u16)mag}, q);
     }
+    if (e.type == EnemyType::Riot) { const vec3 at = e.pos + vec3{0, .2f, 0}; const f32 a = s.rng.range(0, TAU), r = s.rng.range(.1f, .45f); vec3 q = at + vec3{std::cos(a) * r, 0, std::sin(a) * r}; if (s.world.blocked(at, q, COL_BLOCKS_MOVE)) q = at; sim_drop_pickup(s, PickupKind::Shield, q, (int)SHIELD_HP); }      // it falls flat on the floor beside him; F takes it
+}
+void drop_loot(Sim& s, const Enemy& e, int pid) {
+    if (e.type == EnemyType::Sentry) return;
+    if (!lame(e) || e.state == EState::Fallen) drop_carried(s, e);      // somebody who lay on the floor has let go of it long ago
     const vec3 at = e.pos + vec3{0, .2f, 0}; auto toss = [&](PickupKind k, int n) { const f32 a = s.rng.range(0, TAU), r = s.rng.range(.1f, .45f); vec3 q = at + vec3{std::cos(a) * r, 0, std::sin(a) * r}; if (s.world.blocked(at, q, COL_BLOCKS_MOVE)) q = at; sim_drop_pickup(s, k, q, n); };
-    if (e.type == EnemyType::Riot) toss(PickupKind::Shield, (int)SHIELD_HP);                    // it falls flat on the floor beside him; F takes it
     if (is_vehicle(e.type)) { const PickupKind what[4] = {PickupKind::Ammo, PickupKind::Ammo, PickupKind::Plate, PickupKind::Cash}; for (int i = 0; i < 4; i++) for (int k = 0; k < 10; k++) { const f32 a = s.rng.range(0, TAU), far = s.rng.range(3.6f, 5.2f); const vec3 q = e.pos + vec3{std::cos(a) * far, 0, std::sin(a) * far}; if (!s.nav || !s.nav->walkable(q, .3f)) continue; sim_drop_pickup(s, what[i], {q.x, s.nav->floor_y(q) + .2f, q.z}, i < 2 ? 200 : i == 2 ? 1 : 300); break; } return; }
     if (e.type == EnemyType::Juggernaut) { toss(PickupKind::Cash, 500); toss(PickupKind::Plate, 1); toss(PickupKind::Drink, 1); toss(PickupKind::Ammo, 200); return; }
     // The more a player lacks something, the more likely it is to be on the next body. Machines carry ammo and scrap worth a few dollars, dogs carry nothing.
@@ -277,7 +281,7 @@ bool take_pickup(Sim& s, int pid, int index, bool by_hand) {
     if (q.kind == PickupKind::Gun) return take_gun(s, pid, q, by_hand);
     int got = 0, leaves = 0; WeaponId fed = WeaponId::None;
     switch (q.kind) {
-    case PickupKind::Ammo: for (WeaponSlot* w : {&p.held(), &p.weapons[1 - p.cur]}) if (w->id != WeaponId::None && w->id != WeaponId::DartBlaster && wdef(w->id).cls != WeaponClass::Launcher && w->reserve < weapon_reserve_max(*w)) { got = std::min(weapon_reserve_max(*w) - (int)w->reserve, std::max(1, wdef(w->id).mag * q.amount / 100)); w->reserve += (u16)got; fed = w->id; loadout_changed(p); break; } break;
+    case PickupKind::Ammo: for (WeaponSlot* w : {&p.held(), &p.weapons[1 - p.cur]}) if (w->id != WeaponId::None && wdef(w->id).cls != WeaponClass::Wonder && wdef(w->id).cls != WeaponClass::Launcher && w->reserve < weapon_reserve_max(*w)) { got = std::min(weapon_reserve_max(*w) - (int)w->reserve, std::max(1, wdef(w->id).mag * q.amount / 100)); w->reserve += (u16)got; fed = w->id; loadout_changed(p); break; } break;
     case PickupKind::Cash: got = q.amount; sim_money(s, pid, got, (int)Pay::Pickup); break;
     case PickupKind::Drink: if (by_hand) { got = 1; p.drink_t = DRINK_S; s.emit({Ev::Drink, (i16)pid, 0, 0, p.eye_pos()}); } break;
     case PickupKind::Plate: if (p.plate_hp < PLATE_HP * MAX_PLATES - 5.f) { got = 1; p.plate_hp = std::min(p.plate_hp + PLATE_HP, PLATE_HP * MAX_PLATES); p.plates = (u8)std::ceil(p.plate_hp / PLATE_HP - 1e-4f); } break;

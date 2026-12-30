@@ -273,6 +273,10 @@ def last_guns(h):
     for g, side in (("wpn_drumsmg", "l"), ("wpn_burstrifle", "l"), ("wpn_semisniper", "l"), ("wpn_heavymg", "r")):
         m = g + "_bolt"; s = -1 if side == "l" else 1; c, lo, hi = knob(m, 0, s, 14); at = np.array([c[0], c[1], lo[2] - 1.5]); S0 = sock(g, "bolt"); body = [(P - S0[:3, 3], F) for P, F in tri([(g, np.eye(4))])] + box((-12, -16, -110), (12, 24, 100))
         h.hold(f"{m}/{side}", side, part(m), body, at, (-.10 * s, -.22, .97), (-.86 * s, .42, -.05), dict(thumb=(4, 20, 10, 26, 30), index=(0, 28, 74, 40), middle=(0, 34, 78, 42), ring=(0, 52, 84, 46), pinky=(0, 58, 84, 46)), {"index1": .4, "index2": 1.4, "index3": .8, "middle2": 1.1, "middle3": .7, "thumb3": .5}, (-14, -21, -118), size=88)
+    # the ray gun: grip, guard and front handle are those of the Dart Blaster, so are its hands (copied, not solved again); only its power cell is a thing of its own
+    if h.wanted("wpn_raygun/grips"):
+        for k in ("grip_r", "grip_r_off", "grip_l"): h.data["grasps"]["wpn_raygun/" + k] = dict(h.data["grasps"]["wpn_blaster/" + k])
+    h.hold("wpn_raygun_mag/l", "l", part("wpn_raygun_mag"), [], (0, -66, 4), (.95, .10, -.20), (.02, .30, -.95), MAGH, {**ALLP, "palm": .9, "roots": .4, "thumb3": .8, "ball": .4}, (4, -33, -78))
     c, lo, hi = knob("wpn_hunting_bolt", 0, 1, 20); h.hold("wpn_hunting_bolt/r", "r", part("wpn_hunting_bolt"), [], c, (-.62, .30, .55), (-.55, .25, -.72), dict(thumb=(4, 24, 24, 24, 30), index=(0, 40, 62, 34), middle=(0, 46, 70, 38), ring=(0, 66, 84, 46), pinky=(0, 70, 84, 46)), {"index1": .6, "index2": 1.2, "index3": .8, "middle2": .8, "thumb3": 1.2, "indexside": .3}, (-16, -30, -112), size=88)
 
 

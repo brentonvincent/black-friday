@@ -1,15 +1,20 @@
 // Black Friday - what the card beside the main menu says, the first time somebody starts a newer version of the game.
 // For a new version only this table changes: its lines go on top, each with the number of the version it is new in (1.3, or 1.3.1), eight words at most.
-// The card shows everything that is new since the version this player has seen, the newest first, six lines at most. A line waits by itself while this copy is still older than its number, and while its thing is not in the game yet (ready).
+// The card shows everything that is new since the version this player has seen, the newest first, eight lines at most. A line waits by itself while this copy is still older than its number, and while its thing is not in the game yet (ready).
 // keys: names from key_actions(), so everybody sees the keys he has chosen himself ("aim*2" = press it twice). A line without keys has a picture instead.
 #pragma once
 #include "ui/kit.h"
 namespace bf {
-struct NewsLine { const char *since, *keys, *picture, *text; bool (*ready)() = nullptr; }; constexpr int NEWS_MOST = 7;
+struct NewsLine { const char *since, *keys, *picture, *text; bool (*ready)() = nullptr; }; constexpr int NEWS_MOST = 8;
 inline constexpr NewsLine NEWS[] = {
-    {"2.0", nullptr, "star", "New map: a cargo base in the sky."},
-    {"2.0", nullptr, "people", "The host picks the map before you start."},
-    {"2.0", nullptr, "warning", "Mind the edges. A fall hurts a lot."},
+    {"2.1", nullptr, "star", "Start at a wave you have reached before."},
+    {"2.1", nullptr, "icon_raygun", "Save up for the laser gun."},
+    {"2.1", nullptr, "icon_tuneup", "Soup up your guns at the gun counter."},
+    {"2.1", "aim", nullptr, "Holo sight: see warm bodies through walls."},
+    {"2.1", nullptr, "icon_shotgun", "Shotguns hit wider and much farther."},
+    {"2.1", nullptr, "en_assault", "Shoot their legs. They stay down and crawl."},
+    {"2.1", nullptr, "icon_sentry", "Sentry guns get reloaded in every break."},
+    {"2.1", nullptr, "warning", "Late enemies no longer soak up bullets."},
     {"1.9", "smoke", nullptr, "Throw a smoke bomb and hide behind it."},
     {"1.9", "frag", nullptr, "Grenades stick to whatever they hit."},
     {"1.9", nullptr, "en_bomber", "A dead enemy beeps? He blows up. Run."},

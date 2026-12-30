@@ -292,7 +292,7 @@ void use_player_tick(Sim& s, int pid, const PlayerCmd& c, f32 dt) {
     } else if (p.use_target >= 0) {
         const int t = p.use_target; const bool self = t == USE_PLAYER + pid, there = use_in_reach(s, pid, t, .3f) && (t < USE_PICKUP || s.pickups[t - USE_PICKUP].id == l.use_id); const Deny why = self || !there ? Deny::None : use_check(s, pid, t);
         if (!down || !there || why != Deny::None) { if (down && why == Deny::Locked) { s.emit({Ev::Denied, (i16)pid, (i16)why, 0, p.body.pos}); l.wait_lock = true; } stop(); if (!self) ask(s, pid, {Request::StopUse}); }
-        else { p.use_t = std::min(1.f, p.use_t + dt / std::max(.05f, p.act_len)); if (p.use_t >= 1) { if (self) ask(s, pid, {Request::SecondWind}); stop(); } }          // done: hands are free again, the host finishes on its own clock
+        else { p.use_t = std::min(1.f, p.use_t + dt / std::max(.05f, self ? SECOND_WIND_S : p.act_len)); if (p.use_t >= 1) { if (self) ask(s, pid, {Request::SecondWind}); stop(); } }          // done: hands are free again, the host finishes on its own clock
     }
 }
 
@@ -333,7 +333,7 @@ void place_player(Sim& s, int pid, vec3 pos, f32 yaw) {
 }
 void player_down(Sim& s, int pid) {
     Player& p = s.players[pid]; PlayerHost& h = pv(s).ph[pid]; cart_release(s, pid);
-    p.health = 0; p.bleed = down_s(s); p.redeem = 0; p.plate_hp = 0; p.plates = 0; p.revive_t = 0; p.downs++; p.drink_t = 0; h.revive_by = -1; h.revive_seen = 9; h.use_target = -1; h.down_t = 0; p.backup = stand_gun(s.wave.number); player_sync_life(p);
+    p.health = 0; p.bleed = down_s(s); p.redeem = 0; p.falls = (u8)std::min(p.falls + 1, 7); p.plate_hp = 0; p.plates = 0; p.revive_t = 0; p.downs++; p.drink_t = 0; h.revive_by = -1; h.revive_seen = 9; h.use_target = -1; h.down_t = h.mend_t = h.over_t = 0; p.backup = stand_gun(s.wave.number); player_sync_life(p);
     SimEvent e{Ev::PlayerDown, (i16)pid}; e.pos = p.body.pos; s.emit(e); if (player_count(s) > 1) announce(s, Line::TeammateDown);
 }
 void player_get_up(Sim& s, int pid, int helper) {
@@ -379,7 +379,12 @@ void players_host_tick(Sim& s, f32 dt) {
             h.down_t += dt; h.alone_t = sim_nobody_to_shoot(s, i) ? h.alone_t + dt : 0; const int by = h.revive_by; const bool helped = by >= 0 && h.revive_seen < .35f && s.players[by].can_fight() && dist(s.players[by].body.pos, p.body.pos) < REACH_REVIVE + REACH_SLACK;
             if (p.redeem > .999f || (h.down_t > SELF_UP_S && (s.wave.phase != Phase::Fight || h.alone_t > ALONE_UP_S))) player_get_up(s, i, helped && p.redeem <= .999f ? by : -1);       // two kills, or a break in which nobody is left to shoot at, or a helicopter that has flown off behind the roof. A friend who is at work on him has done it
             else if (helped) { p.revive_t += dt / REVIVE_S; if (p.revive_t >= 1) player_get_up(s, i, by); }     // the clock stands still while a friend is at work
-            else if (fall_gone(s, i) <= 0) { p.revive_t = std::max(0.f, p.revive_t - dt * .6f); p.bleed -= dt; if (p.bleed <= 0) { p.bleed = 0; player_sync_life(p); SimEvent e{Ev::PlayerDead, (i16)i}; e.pos = p.body.pos; s.emit(e); } }
+            else if (h.mend_t = p.second_wind && p.use_target == USE_PLAYER + i ? h.mend_t + dt : 0; h.mend_t > 0 && h.mend_t < SECOND_WIND_S + 1.5f) p.revive_t = std::max(0.f, p.revive_t - dt * .6f);      // and it stands still while he uses his own medicine, but not for somebody who only pretends to
+            else if (fall_gone(s, i) <= 0) {
+                // At the end of the clock there is a last breath, longer for somebody on another PC: his key was down in time, and we hear of it a moment later.
+                p.revive_t = std::max(0.f, p.revive_t - dt * .6f); p.bleed -= dt; if (p.bleed <= 0 && (h.over_t += dt) < (i ? LAST_BREATH_FAR_S : LAST_BREATH_S)) p.bleed = 1e-3f;
+                if (p.bleed <= 0) { p.bleed = 0; player_sync_life(p); SimEvent e{Ev::PlayerDead, (i16)i}; e.pos = p.body.pos; s.emit(e); }
+            }
         } else if (p.since_hurt > REGEN_WAIT_S && fall_gone(s, i) <= 0) p.health = std::min(PLAYER_HP, p.health + REGEN_PER_S * dt);
         p.drink_t = std::max(0.f, p.drink_t - dt);
         // What enemies hear. Shots are noticed through shot_seq, which works the same for a player on another machine.

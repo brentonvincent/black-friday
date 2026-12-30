@@ -8,9 +8,6 @@ menu main
 wait .5
 Sam:  click 656 936
 Sam:  wait .6
-Sam:  assert screen == maps
-Sam:  click 520 480
-Sam:  wait .4
 Sam:  assert screen == host
 Sam:  click 960 781
 Sam:  wait .5

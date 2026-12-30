@@ -76,7 +76,7 @@ void shove_enemy(Sim& s, Enemy& e, vec3 push, int by) {
     const vec3 dir = normalize(flat(push)); if (const f32 have = dot(e.vel, dir); have < v) e.vel += dir * (v - have);
     if (v > 3.5f) e.vel.y = std::max(e.vel.y, v * LIFT);
     q.loose = s.time + SHOVE_FREE_S; q.push = e.vel; q.push_at = s.time;
-    if (v > 2.4f && e.team == TEAM_LIQUIDATORS && e.state != EState::Stagger && e.state != EState::Fallen && e.state != EState::Knocked) { e.state = EState::Stagger; e.state_t = -.2f; }      // he needs a moment to find his feet
+    if (v > 2.4f && e.team == TEAM_LIQUIDATORS && e.state != EState::Stagger && e.state != EState::Fallen && e.state != EState::Knocked && !lame(e)) { e.state = EState::Stagger; e.state_t = -.2f; }      // he needs a moment to find his feet
 }
 // A hit right at an open edge: he takes a step back, and when there is no floor for it, over he goes.
 static void stumble(Sim& s, Enemy& e, vec3 dir, f32 v, int pid) {

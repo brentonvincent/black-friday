@@ -7,7 +7,7 @@
 # A run that uses no computing time at all for two minutes hangs, and everybody would wait for it. It is ended; its error output and gpulock/hung.log say so.
 mode="$1"; shift || true
 case "$mode" in light|heavy|alone) ;; *) echo "usage: gpu.sh light|heavy|alone cmd..." >&2; exit 2;; esac
-d=${GPU_LOCKS:-/tmp/claude-1000/s/034586833926/scratchpad/gpulock}; mkdir -p "$d"
+d=${GPU_LOCKS:-/tmp/blackfriday/gpulock}; mkdir -p "$d"
 vfree() { nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1; }
 # The person who owns this computer plays the installed game (~/Games/BlackFriday, on the real desktop): the card is theirs, nothing new starts until they stop.
 # build/scratch/card_is_theirs: the lead keeps the card free because an evening of play is about to begin.

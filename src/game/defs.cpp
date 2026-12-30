@@ -12,17 +12,17 @@ const WeaponDef WEAPONS[(int)W::COUNT] = {
  {"Express Lane", "wpn_smg", "icon_smg", "smg", C::Smg, F::Auto, 1300, true, 24, 1.9f, 900, 1, 30, 210, 1, 1.95f, 2.45f, .50f, .20f, 1.3f, 1.1f, .28f, .6f, .15f, .44f, .24f, .018f, 10, 11, 30, .3f, .99f, 36, .2f, 0, 0, 0, SIGHTS | ATT_SUPPRESSOR | ATT_GRIP | ATT_EXTMAG | ATT_LASER, 2.f, .5f},
  {"Assembly Required", "wpn_rifle", "icon_rifle", "rifle", C::Rifle, F::Auto, 2300, true, 34, 2.2f, 700, 1, 30, 180, 1, 2.05f, 2.65f, .60f, .24f, 1.4f, 1.8f, .10f, .9f, .12f, .52f, .21f, .020f, 10, 22, 60, .5f, .92f, 50, .5f, 0, 0, 0, ALL, 1.6f, .6f},
  {"Night Shift", "wpn_hrifle", "icon_hrifle", "hrifle", C::Rifle, F::Auto, 3400, true, 56, 2.1f, 420, 1, 20, 120, 1, 2.5f, 3.2f, .70f, .32f, 1.4f, 2.4f, .10f, 1.2f, .25f, 1.5f, .5f, .036f, 7.5f, 28, 75, .65f, .88f, 60, 1.2f, 0, 0, 0, ALL, 1.5f, 1.f, 1},
- {"Doorbuster", "wpn_shotgun", "icon_shotgun", "shotgun", C::Shotgun, F::Pump, 1500, true, 26, 1.3f, 75, 9, 8, 56, 1, .55f, .75f, .60f, .24f, 1.2f, 4.4f, 3.2f, .5f, 0, 4.0f, .8f, .070f, 6, 6, 20, .08f, .93f, 58, .1f, 0, 0, 0, SIGHTS | ATT_GRIP | ATT_EXTMAG | ATT_LASER, 2.f, .35f, 2},
+ {"Doorbuster", "wpn_shotgun", "icon_shotgun", "shotgun", C::Shotgun, F::Pump, 1500, true, 38, 1.3f, 75, 9, 8, 56, 1, .55f, .75f, .60f, .24f, 1.2f, 6.0f, 3.1f, .5f, 0, 4.0f, .8f, .070f, 6, 9, 45, .34f, .93f, 58, .1f, 0, 0, 0, SIGHTS | ATT_GRIP | ATT_EXTMAG | ATT_LASER, 1.5f, .35f, 2},
  {"Bulk Buy", "wpn_lmg", "icon_lmg", "lmg", C::Lmg, F::Auto, 3800, true, 40, 1.9f, 750, 1, 100, 300, 1, 5.6f, 6.3f, 1.0f, .42f, 1.35f, 3.6f, .30f, 1.8f, .08f, .58f, .36f, .020f, 8, 25, 65, .55f, .76f, 60, .8f, 0, 0, 0, SIGHTS | ATT_SCOPE | ATT_GRIP | ATT_LASER, 1.5f, .7f, 0, .6f},
  {"Layaway", "wpn_sniper", "icon_sniper", "sniper", C::Sniper, F::Bolt, 3000, true, 420, 2.5f, 50, 1, 5, 35, 1, 2.9f, 3.5f, .85f, .34f, 5.0f, 5.0f, 0, 2.8f, 1.5f, 6.0f, 1.0f, .080f, 5, 120, 200, .9f, .86f, 70, 4.f, 0, 0, 0, ATT_SUPPRESSOR | ATT_EXTMAG | ATT_LASER, 1.f, 1.f, 2},
  {"Rain Check", "wpn_crossbow", "icon_crossbow", "crossbow", C::Crossbow, F::Bolt, 1900, true, 380, 2.5f, 40, 1, 1, 24, 1, 1.75f, 1.75f, .70f, .28f, 2.2f, 1.2f, .02f, .9f, 0, 1.6f, .3f, .050f, 7, 60, 120, .9f, .95f, 6, 1.5f, 78, 0, 0, ATT_REDDOT | ATT_HOLO | ATT_SCOPE | ATT_LASER, 1.f, 1.f, 1},
  {"Dart Blaster", "wpn_blaster", "icon_blaster", "blaster", C::Wonder, F::Semi, 12000, true, 420, 1.0f, 175, 1, 12, 72, 1, 2.6f, 2.8f, .70f, .26f, 1.25f, 1.0f, .15f, .7f, .4f, 2.4f, .5f, .050f, 7, 60, 120, 1.0f, .95f, 44, 0, 46, 3.4f, 380, 0, 1.f, .8f, 2},
  {"Clearance", "wpn_bazooka", "icon_bazooka", "bazooka", C::Launcher, F::Semi, 5200, true, 900, 1.0f, 60, 1, 1, 8, 1, 2.9f, 2.9f, .95f, .40f, 1.35f, .8f, 0, .5f, 0, 5.0f, .8f, .090f, 5, 130, 130, 1.0f, .80f, 75, 0, 45, 6.5f, 900, 0, 1.f, 1.f, 2},
  {"Free Delivery", "wpn_launcher", "icon_launcher", "launcher", C::Launcher, F::Semi, 7500, true, 380, 1.0f, 90, 1, 4, 16, 1, 3.6f, 3.6f, .95f, .38f, 1.3f, .8f, 0, .5f, 0, 3.4f, .7f, .060f, 5, 130, 130, 1.0f, .82f, 65, 0, 55, 4.2f, 380, 0, 1.f, 1.f, 2},
- {"Two for One", "wpn_double", "icon_double", "double", C::Shotgun, F::Semi, 1200, true, 36, 1.3f, 240, 9, 2, 36, 1, 1.9f, 1.9f, .60f, .24f, 1.2f, 5.6f, 4.4f, .5f, 0, 5.0f, 1.0f, .085f, 5.5f, 5, 16, .05f, .95f, 62, .1f, 0, 0, 0, ATT_LASER, 2.f, .35f, 2},
+ {"Two for One", "wpn_double", "icon_double", "double", C::Shotgun, F::Semi, 1200, true, 58, 1.3f, 240, 9, 2, 36, 1, 1.9f, 1.9f, .60f, .24f, 1.2f, 7.5f, 5.0f, .5f, 0, 5.0f, 1.0f, .085f, 5.5f, 8, 36, .30f, .95f, 62, .1f, 0, 0, 0, ATT_LASER, 1.4f, .35f, 2},
  {"Three for Two", "wpn_burst", "icon_burst", "burst", C::MachinePistol, F::Semi, 850, false, 30, 2.2f, 1050, 1, 18, 144, 3, 1.5f, 1.95f, .40f, .16f, 1.25f, 1.2f, .20f, .8f, .25f, .7f, .3f, .026f, 9, 12, 34, .35f, 1.02f, 34, .2f, 0, 0, 0, ATT_REDDOT | ATT_SUPPRESSOR | ATT_EXTMAG | ATT_LASER, 1.7f, .45f, 0, 0, 0, .22f},
  {"Special Order", "wpn_marksman", "icon_marksman", "marksman", C::Rifle, F::Semi, 3200, true, 105, 2.4f, 240, 1, 12, 84, 1, 2.3f, 2.9f, .72f, .30f, 2.6f, 3.2f, .03f, 1.5f, .5f, 2.2f, .5f, .045f, 7, 45, 110, .75f, .90f, 62, 1.4f, 0, 0, 0, ALL, 1.2f, .95f, 1},
- {"Stampede", "wpn_autoshotgun", "icon_autoshotgun", "autoshotgun", C::Shotgun, F::Auto, 4600, true, 26, 1.3f, 240, 8, 16, 80, 1, 3.4f, 4.0f, .80f, .30f, 1.2f, 4.2f, 3.2f, .8f, .20f, 2.6f, .9f, .050f, 6.5f, 6, 20, .08f, .84f, 58, .1f, 0, 0, 0, SIGHTS | ATT_GRIP | ATT_LASER, 1.9f, .35f, 1},
+ {"Stampede", "wpn_autoshotgun", "icon_autoshotgun", "autoshotgun", C::Shotgun, F::Auto, 4600, true, 32, 1.3f, 240, 8, 16, 80, 1, 3.4f, 4.0f, .80f, .30f, 1.2f, 6.0f, 3.6f, .8f, .20f, 2.6f, .9f, .050f, 6.5f, 8, 40, .38f, .84f, 58, .1f, 0, 0, 0, SIGHTS | ATT_GRIP | ATT_LASER, 1.5f, .35f, 1},
  {"Spin Cycle", "wpn_minigun", "icon_minigun", "minigun", C::Lmg, F::Auto, 9000, true, 30, 1.6f, 2400, 1, 300, 600, 1, 7.0f, 7.6f, 1.2f, .50f, 1.1f, 2.6f, 1.5f, 1.2f, .01f, .22f, .18f, .012f, 8, 20, 60, .5f, .60f, 70, .6f, 0, 0, 0, 0, 1.5f, .55f, 0, 1.f, .7f},
  {"Restocking Fee", "wpn_heavypistol", "icon_heavypistol", "heavypistol", C::Pistol, F::Semi, 1100, false, 82, 2.4f, 210, 1, 7, 49, 1, 1.7f, 2.1f, .46f, .19f, 1.25f, 1.1f, .10f, .9f, .80f, 3.4f, .8f, .055f, 6.5f, 14, 40, .45f, .98f, 46, .6f, 0, 0, 0, ATT_REDDOT | ATT_EXTMAG | ATT_LASER, 1.6f, .8f, 1},
  {"Carry Out", "wpn_carbine", "icon_carbine", "carbine", C::Rifle, F::Auto, 2000, true, 29, 2.0f, 860, 1, 30, 210, 1, 1.9f, 2.4f, .48f, .18f, 1.35f, 1.5f, .16f, .5f, .12f, .50f, .26f, .019f, 10, 15, 42, .4f, .97f, 46, .4f, 0, 0, 0, ALL, 1.8f, .55f},
@@ -35,6 +35,8 @@ const WeaponDef WEAPONS[(int)W::COUNT] = {
  {"Seasonal Item", "wpn_hunting", "icon_hunting", "hunting", C::Rifle, F::Bolt, 1900, true, 260, 2.5f, 55, 1, 5, 40, 1, 2.8f, 3.3f, .70f, .28f, 1.5f, 4.0f, .02f, 1.8f, 1.0f, 4.8f, .8f, .075f, 5.5f, 60, 140, .8f, .92f, 64, 1.9f, 0, 0, 0, SIGHTS | ATT_SCOPE | ATT_LASER, 1.1f, .9f, 1},
  {"Next Day", "wpn_semisniper", "icon_semisniper", "semisniper", C::Sniper, F::Semi, 5200, true, 210, 2.4f, 130, 1, 10, 50, 1, 3.1f, 3.8f, .90f, .36f, 4.0f, 5.5f, 0, 3.0f, 1.1f, 4.2f, .9f, .065f, 5.5f, 100, 180, .85f, .82f, 82, 3.f, 0, 0, 0, ATT_EXTMAG | ATT_LASER, 1.f, .95f, 1},
  {"Wholesale", "wpn_heavymg", "icon_heavymg", "heavymg", C::Lmg, F::Auto, 6500, true, 68, 2.0f, 480, 1, 120, 240, 1, 7.0f, 7.8f, 1.3f, .52f, 1.3f, 4.2f, .35f, 2.0f, .10f, .95f, .55f, .030f, 7, 30, 80, .65f, .64f, 72, 1.5f, 0, 0, 0, SIGHTS | ATT_SCOPE | ATT_LASER, 1.3f, 1.f, 1, .8f, 0, 0, 1.5f},
+ // What one saves up for. A beam: it weakens neither with the distance nor in a body, in armor or in a shelf, so everybody in line gets all of it. Six a second for as long as he holds the button
+ {"Everything Must Go", "wpn_raygun", "icon_raygun", "raygun", C::Wonder, F::Auto, 30000, true, 420, 1.5f, 380, 1, 40, 200, 1, 2.3f, 2.5f, .70f, .22f, 1.35f, .5f, 0, .3f, 0, .22f, .10f, .012f, 10, 130, 130, 1.f, .96f, 48, 60.f, 0, 0, 0, 0, 1.f, 1.f, 1},
 };
 f32 gun_scope(W id) { return id == W::SpecialOrder ? 4.f : id == W::NextDay ? 6.f : id == W::Layaway ? 8.f : id == W::FinalSale ? 10.f : 0.f; }
 // One line per thing that needs models, sounds or hands of its own. Set it to true when all of them are in the game, not earlier.
@@ -43,7 +45,7 @@ bool weapon_ready(W id) {
 }
 bool machine_ready(EnemyType) { return true; }
 const AttachDef ATTACHMENTS[7] = {
- {ATT_REDDOT, "Red Dot", "att_reddot", "Clear dot sight for quick aiming.", 400}, {ATT_HOLO, "Holo Sight", "att_holo", "Wide window with a ringed reticle.", 550},
+ {ATT_REDDOT, "Red Dot", "att_reddot", "A clear dot. For quick aiming.", 400}, {ATT_HOLO, "Holo Sight", "att_holo", "Aim and see warm bodies through walls. Recharges.", 1200},
  {ATT_SCOPE, "4x Scope", "att_scope4", "Magnified view for long aisles.", 750}, {ATT_SUPPRESSOR, "Suppressor", "att_suppressor", "Quieter shots. Fewer enemies come running.", 650},
  {ATT_GRIP, "Foregrip", "att_grip", "Steadier gun with less kick.", 450}, {ATT_EXTMAG, "Extended Mag", "", "Half again as many rounds before reloading.", 700}, {ATT_LASER, "Laser", "att_laser", "Tighter shots from the hip.", 350}};
 // name, blurb, threat | hp, armor, walk, run, radius, height | sight, hearing, reaction | gun, dmg, accuracy, burst, pause | body $, head $, stagger
@@ -62,7 +64,7 @@ const EnemyDef ENEMIES[(int)EnemyType::COUNT] = {
  {"Juggernaut", "Everything must go. Including you.", 3, 9000, 2250, 1.2f, 2.0f, .52f, 2.05f, 45, 1.2f, .70f, W::BulkBuy, 20, .50f, 40, 1.9f, 1500, 2000, .02f},
  {"Attack Helicopter", "Two miniguns. Get behind something, then shoot it down.", 3, 5200, 0, 6, 13, 1.6f, 3.4f, 95, 1, .75f, W::SpinCycle, 4.5f, .8f, 110, 2.0f, 900, 900, 0},
  {"Tank", "Shells the store from the parking lot. Go out and end it.", 3, 4000, 0, 2.2f, 4.0f, 1.9f, 2.7f, 130, 1, 1.0f, W::BulkBuy, 9, .5f, 20, 2.0f, 2500, 2500, 0},
- {"Sentry Gun", "Shoots until it is empty. Then it blows up.", 0, 300, 0, 0, 0, .35f, .95f, 28, 0, .20f, W::BulkBuy, 20, .8f, 5, .35f, 0, 0, 0}};
+ {"Sentry Gun", "Guards one spot. Loaded and repaired in every break.", 0, 1400, 0, 0, 0, .35f, .95f, 28, 0, .20f, W::BulkBuy, 20, .8f, 5, .35f, 0, 0, 0}};
 const char* enemy_name(EnemyType t, int n) {
     static const char* MANY[(int)EnemyType::COUNT] = {"Looters", "Assault", "Specialists", "Marksmen", "Riot", "Heavies", "Handlers", "Attack Dogs", "Robot Dogs", "Drones", "Paratroopers", "Juggernauts", "Attack Helicopters", "Tanks", "Sentry Guns"};
     return n == 1 ? edef(t).name : MANY[(int)t];
@@ -82,7 +84,7 @@ WeaponId enemy_gun(EnemyType t, int wave, int nth) {
 const CallinDef CALLINS[(int)CallinId::COUNT] = {
  {"", "", "", 0, 0, false}, {"Aisle Scan", "Shows every enemy on the map for 30 seconds.", "icon_scan", 750, 30, false}, {"Mortar Drop", "Three shells land where you mark.", "icon_mortar", 1500, 4, true},
  {"Airstrike", "A line of bombs across the store.", "icon_airstrike", 3200, 6, true}, {"Gunship", "A helicopter guards the lot and the skylights for 25 seconds.", "icon_gunship", 6500, 25, false},
- {"Robot Dog", "Follows you and fights. Give it one of your guns.", "icon_robodog", 2600, 0, false}, {"Patrol Drone", "Circles you, shoots, and marks enemies on your map.", "icon_drone", 1800, 0, false}};
+ {"Robot Dog", "Follows you and fights. Give it one of your guns.", "icon_robodog", 2200, 0, false}, {"Patrol Drone", "Circles you, shoots, and marks enemies on your map.", "icon_drone", 1800, 0, false}};
 
 // radius, damage at the center, share for the thrower | order: Frag, Claymore, Mortar, Airstrike, Dart, Drone, Rocket, SmallRocket, TankShell, Sentry, Wreck, Bomber, Dive (the third number of these two is the share for players and what fights for them, whoever shot him)
 const BlastDef BLASTS[BOOMS] = {{6.f, 260, .45f}, {CLAY_REACH_M, 340, .35f}, {6.5f, 620, .30f}, {7.5f, 900, .30f}, {3.4f, 380, .15f}, {2.5f, 60, 0}, {6.5f, 900, .08f}, {4.2f, 380, .12f}, {6.f, 130, 0}, {5.f, 300, 0}, {8.f, 260, 0}, {6.5f, 420, .30f}, {4.f, 300, .25f}};
@@ -92,17 +94,18 @@ struct GunWords { const char *kind, *fires, *good, *bad; GunGroup group; }; usin
 static const GunWords WORDS[(int)W::COUNT] = {{"", "", "", "", G::Pistols}, {"Knife", "", "Anything right in front of you", "Everything else", G::Pistols},
  {"Pistol", "One shot per click", "Quick and exact", "Weak far away, weak on armor", G::Pistols}, {"Machine pistol", "Automatic", "Brutal at arm's length", "Nothing past twenty meters", G::Submachine}, {"Revolver", "One shot per click", "One heavy hit, armor or not", "Slow, and it kicks", G::Pistols},
  {"Submachine gun", "Automatic", "Close fights, on the move", "Weak past thirty meters", G::Submachine}, {"Assault rifle", "Automatic", "Good at every distance", "Best at none", G::Rifles}, {"Heavy rifle", "Automatic", "Goes straight through armor", "Slow to aim, 20 rounds", G::Rifles},
- {"Shotgun", "Pump action", "Everybody in the circle", "Hardly anything far away", G::Shotguns}, {"Machine gun", "Automatic, 100 rounds", "Holding a whole aisle", "Slow feet, very long reload", G::MachineGuns}, {"Sniper rifle", "Bolt action", "Full power at any distance", "One shot at a time", G::Snipers},
+ {"Shotgun", "Pump action", "Everybody in the circle", "Weaker past twenty meters", G::Shotguns}, {"Machine gun", "Automatic, 100 rounds", "Holding a whole aisle", "Slow feet, very long reload", G::MachineGuns}, {"Sniper rifle", "Bolt action", "Full power at any distance", "One shot at a time", G::Snipers},
  {"Crossbow", "One bolt at a time", "Silent. You get bolts back", "One shot, then reload", G::Snipers}, {"Dart gun", "One dart per click", "Sticks, then blows up", "Too close hurts you", G::Explosive}, {"Bazooka", "One big rocket", "Groups, helicopters, tanks", "Slow, hurts you up close", G::Explosive}, {"Rocket launcher", "Four rockets", "Small groups, one after another", "Heavy, long reload", G::Explosive},
  {"Double-barrel shotgun", "One barrel per click", "The hardest hit up close", "Two shells, then reload", G::Shotguns}, {"Burst pistol", "Three rounds per click", "Three quick hits, one hand", "A pause after each burst", G::Pistols}, {"Marksman rifle", "One shot per click", "Long aisles, shot after shot", "Slow for a crowd", G::Snipers},
- {"Automatic shotgun", "Automatic, 16 shells", "Clearing a whole doorway", "Empty fast, useless far away", G::Shotguns}, {"Minigun", "Automatic, 300 rounds", "Stopping everybody at once", "You can hardly walk", G::MachineGuns},
+ {"Automatic shotgun", "Automatic, 16 shells", "Clearing a whole doorway", "Empty fast, weaker far away", G::Shotguns}, {"Minigun", "Automatic, 300 rounds", "Stopping everybody at once", "You can hardly walk", G::MachineGuns},
  {"Heavy pistol", "One shot per click", "Hits like a rifle", "Seven rounds, hard kick", G::Pistols}, {"Compact rifle", "Automatic", "Up fast, steady on the move", "Weak past forty meters", G::Rifles}, {"Light machine gun", "Automatic, 60 rounds", "Many rounds, and you can run", "Wild when you hold it down", G::MachineGuns},
  {"Lever-action rifle", "One shot, then the lever", "One shot, one man. Cheap", "Loads round by round", G::Rifles}, {"Heavy sniper rifle", "Bolt action, 4 rounds", "Shields, shelves, helicopters", "Very heavy, very slow", G::Snipers}, {"Quiet pistol", "One shot per click", "Silent. Go for the head", "Armor stops it", G::Pistols},
  {"Drum submachine gun", "Automatic, 60 rounds", "Sixty rounds up close", "Long reload, short reach", G::Submachine}, {"Burst rifle", "Three rounds per click", "Three rounds in one spot", "A miss wastes three", G::Rifles}, {"Hunting rifle", "Bolt action", "Nearly a sniper rifle, cheap", "One shot at a time", G::Rifles},
- {"Semi-auto sniper rifle", "One shot per click", "The second shot comes at once", "Loud, less per shot", G::Snipers}, {"Heavy machine gun", "Automatic, 120 rounds", "Through armor and shelves", "You walk. Long reload", G::MachineGuns}};
+ {"Semi-auto sniper rifle", "One shot per click", "The second shot comes at once", "Loud, less per shot", G::Snipers}, {"Heavy machine gun", "Automatic, 120 rounds", "Through armor and shelves", "You walk. Long reload", G::MachineGuns},
+ {"Laser gun", "A beam while you hold it", "Everybody in line, armor or not", "The price. Ammo is $2,500", G::Special}};
 const char* weapon_kind(W id) { return WORDS[id < W::COUNT ? (int)id : 0].kind; } const char* weapon_fires(W id) { return WORDS[id < W::COUNT ? (int)id : 0].fires; } const char* weapon_good_for(W id) { return WORDS[id < W::COUNT ? (int)id : 0].good; } const char* weapon_bad_at(W id) { return WORDS[id < W::COUNT ? (int)id : 0].bad; }
 GunGroup weapon_group(W id) { return WORDS[id < W::COUNT ? (int)id : 0].group; }
-const char* gun_group_name(GunGroup g) { static const char* N[(int)G::COUNT] = {"Pistols", "Submachine guns", "Rifles", "Machine guns", "Shotguns", "Sniper and crossbow", "Explosive"}; return g < G::COUNT ? N[(int)g] : ""; }
+const char* gun_group_name(GunGroup g) { static const char* N[(int)G::COUNT] = {"Pistols", "Submachine guns", "Rifles", "Machine guns", "Shotguns", "Sniper and crossbow", "Explosive", "One of a kind"}; return g < G::COUNT ? N[(int)g] : ""; }
 
 int weapon_mag_size(const WeaponSlot& w) { int m = wdef(w.id).mag; return (w.attach & ATT_EXTMAG) ? m + std::max(1, m / 2) : m; }
 int weapon_reserve_max(const WeaponSlot& w) { return (int)std::lround(wdef(w.id).reserve * (1.f + .15f * w.tier)); }
@@ -121,11 +124,13 @@ int weapon_sell_value(const WeaponSlot& w) { if (w.id == W::None || w.id == W::B
 
 std::vector<ShopItem> shop_items(ShopKind k, const WeaponSlot& held, int wave, bool flash_sale) { const WeaponSlot guns[2] = {held, {}}; return shop_items(k, guns, 0, wave, flash_sale); }
 std::vector<ShopItem> shop_items(ShopKind k, const WeaponSlot (&guns)[2], int slot, int wave, bool flash_sale) {
-    const WeaponSlot& held = guns[slot == 1 ? 1 : 0]; std::vector<ShopItem> r; f32 inflation = (1.f + .02f * std::min(20, std::max(0, wave - 1))) * (flash_sale ? 1.f - FLASH_SALE_CUT : 1.f); auto P = [&](int p) { return (int)(p * inflation / 10.f + .5f) * 10; };
+    const WeaponSlot& held = guns[slot == 1 ? 1 : 0]; std::vector<ShopItem> r;
+    auto tune = [&] { static const char* N[3] = {"Tune-Up I", "Tune-Up II", "Tune-Up III"}; if (held.id != W::None && held.id != W::BoxCutter && held.tier < 3) r.push_back({ItemKind::TuneUp, held.tier, flash_sale ? tuneup_price(held.tier) * 3 / 4 : tuneup_price(held.tier), N[held.tier], "More damage and more spare rounds for this gun.", "icon_tuneup"}); };      // the bench in the auto shop and the gun counter do the same for the same money
+    f32 inflation = (1.f + .02f * std::min(20, std::max(0, wave - 1))) * (flash_sale ? 1.f - FLASH_SALE_CUT : 1.f); auto P = [&](int p) { return (int)(p * inflation / 10.f + .5f) * 10; };
     auto ammo = [&] {                                       // one button for everything he carries: he pays for the rounds that are missing, not for the ones he still has
         f32 sum = 0; bool any = false; for (const WeaponSlot& w : guns) if (w.id != W::None && wdef(w.id).mag > 0) {
             const f32 all = (f32)(weapon_mag_size(w) + weapon_reserve_max(w)), gone = (f32)(std::max(0, weapon_mag_size(w) - (int)w.mag) + std::max(0, weapon_reserve_max(w) - (int)w.reserve)); any = true;
-            sum += (f32)(w.id == W::DartBlaster ? 2500 : P(std::clamp(wdef(w.id).price / 5, 150, 1000))) * gone / all;
+            sum += (f32)(w.id == W::DartBlaster || w.id == W::RayGun ? 2500 : P(std::clamp(wdef(w.id).price / 5, 150, 1000))) * gone / all;
         }
         if (any) r.push_back({ItemKind::AmmoAll, 0, (int)std::ceil(sum / 10.f - 1e-3f) * 10, "Fill Up All Ammo", "Every gun you carry, magazine and spare rounds.", "icon_ammo"});
     };
@@ -136,26 +141,32 @@ std::vector<ShopItem> shop_items(ShopKind k, const WeaponSlot (&guns)[2], int sl
         }
         ammo();
         for (auto& a : ATTACHMENTS) if ((wdef(held.id).allowed_attach & a.bit) && !(held.attach & a.bit)) r.push_back({ItemKind::Attachment, (u16)a.bit, P(a.price), a.name, a.desc, "icon_attach"});
+        tune();
         r.push_back({ItemKind::Frag, 1, P(200), "Sticky Grenade", "Sticks to whatever it hits, enemies too. Hold to cook it.", "icon_frag"}); r.push_back({ItemKind::Smoke, 1, P(150), "Smoke Bomb", "They can't see you through it. It lasts 16 seconds.", "icon_smoke"}); r.push_back({ItemKind::Claymore, 1, P(350), "Claymore", "Blows forward, where its red lines point.", "icon_claymore"});
-        if (machine_ready(EnemyType::Sentry)) r.push_back({ItemKind::Sentry, 1, P(2500), "Sentry Gun", "Stands on a tripod and shoots until it is empty. Then it blows up.", "icon_sentry"});
+        if (machine_ready(EnemyType::Sentry)) r.push_back({ItemKind::Sentry, 1, P(2500), "Sentry Gun", "Guards the spot where you put it. Loaded and repaired in every break.", "icon_sentry"});
     } else if (k == ShopKind::Tech) { for (int i = 1; i < (int)CallinId::COUNT; i++) r.push_back({ItemKind::Callin, (u16)i, P(CALLINS[i].price), CALLINS[i].name, CALLINS[i].desc, CALLINS[i].icon}); }
     else if (k == ShopKind::Service) {
         ammo(); r.push_back({ItemKind::Plate, 1, P(300), "Armor Plate", "Absorbs 50 damage. Carry two.", "icon_plate"}); r.push_back({ItemKind::Medkit, 1, P(450), "Medkit", "Heals you to full.", "icon_medkit"});
     }
     else if (k == ShopKind::Armor) { r.push_back({ItemKind::Plate, 1, P(300), "Armor Plate", "Absorbs 50 damage. Carry two.", "icon_plate"}); r.push_back({ItemKind::Medkit, 1, P(450), "Medkit", "Heals you to full.", "icon_medkit"}); r.push_back({ItemKind::SelfRevive, 1, P(2000), "Second Wind", "Get yourself up once.", "icon_revive"}); }
-    else if (k == ShopKind::TuneUp) { if (held.id != W::None && held.id != W::BoxCutter && held.tier < 3) { static const char* N[3] = {"Tune-Up I", "Tune-Up II", "Tune-Up III"}; r.push_back({ItemKind::TuneUp, held.tier, flash_sale ? tuneup_price(held.tier) * 3 / 4 : tuneup_price(held.tier), N[held.tier], "More damage and more ammo for this gun.", "icon_tuneup"}); } }
+    else if (k == ShopKind::TuneUp) tune();
     else if (k == ShopKind::Atm) { if (int v = weapon_sell_value(held)) r.push_back({ItemKind::SellWeapon, 0, -v, "Sell Weapon", (held.attach & ATT_FOUND) ? "Found and won guns only bring scrap money." : "Trade this gun for cash.", "icon_cash"}); r.push_back({ItemKind::SendCash, 500, 500, "Send $500", "Give cash to a teammate.", "icon_cash"}); }
     else if (k == ShopKind::Claw) r.push_back({ItemKind::ClawPull, 0, 950, "Prize Claw", "Win a random weapon. Rarely, something special.", "icon_claw"});
     return r;
 }
-// The first shift is a warm-up. In wave 1 every bullet that touches somebody is enough, in wave 2 every bullet in the body; then a little more each time, until wave 10 has the numbers of the table. From wave 12 on they grow again.
+// The first shift is a warm-up. In wave 1 every bullet that touches somebody is enough, in wave 2 every bullet in the body; then a little more each time, until wave 10 has the numbers of the table. After that a little for the ordinary ones and more for the big ones, and then no more: guns stop getting stronger at Tune-Up III, so whoever plays to wave 40 must not meet people made of steel.
 f32 enemy_hp_scale(int w, int p) {
     static const f32 FIRST[WAVES_PER_SHIFT] = {.11f, .35f, .45f, .55f, .65f, .75f, .85f, .90f, .95f, 1.f}; if (w <= WAVES_PER_SHIFT) return FIRST[std::max(1, w) - 1];
-    const int n = w - WAVES_PER_SHIFT; return (n <= 10 ? 1.f + .10f * (n - 1) : 1.9f + .065f * (n - 10)) * (1.f + .08f * (p - 1));
+    return (1.f + .03f * (f32)std::min(w - WAVES_PER_SHIFT, 10)) * (1.f + .08f * (f32)(p - 1));
 }
+f32 enemy_hp_scale(EnemyType t, int w, int p) {
+    using E = EnemyType; if (w <= WAVES_PER_SHIFT || !(t == E::Riot || t == E::Heavy || t == E::RoboDog || t == E::Juggernaut || t == E::AttackHeli)) return enemy_hp_scale(w, p);
+    const f32 n = (f32)(w - WAVES_PER_SHIFT); return (1.f + .05f * std::min(n, 10.f) + .03f * clampf(n - 10.f, 0.f, 10.f)) * (1.f + .08f * (f32)(p - 1));
+}
+int start_money(int w) { const f32 n = (f32)std::max(0, w - 1); return START_MONEY + (int)std::lround((900.f * n + 25.f * n * n) / 100.f) * 100; }
 f32 enemy_aim(int w) { return w <= 4 ? .58f + .02f * (f32)std::max(1, w) : w <= 10 ? .47f + .05f * (f32)w : w <= 20 ? 1.f : std::min(1.3f, 1.f + .015f * (f32)(w - 20)); }
 f32 down_time(int w) { return clampf(27.f + 3.f * (f32)w, 30.f, 60.f); }
-WeaponSlot stand_gun(int w) { return {W::StockingStuffer, (u8)(w < 8 ? 0 : w < 15 ? 1 : w < 25 ? 2 : 3), 0, 15, 60}; }
+WeaponSlot stand_gun(int w) { return {W::StockingStuffer, (u8)(w < 8 ? 0 : 1), 0, 15, 60}; }
 f32 enemy_skill(int w) { return w <= 1 ? .55f : clampf(.60f + .10f * (f32)(w - 1), .7f, 1.f); }      // how quickly they react: wave 1 slowly, from wave 5 on like trained men
 int wave_alive_cap(const WaveDef& d, int players) { const int most = players >= 3 ? ALIVE_CAP_CROWD : ALIVE_CAP; return d.alive_cap <= 0 ? most : std::min(most, (int)std::lround(d.alive_cap * (players <= 1 ? 1.f : 1.65f + .45f * (f32)(players - 2)))); }
 
@@ -191,7 +202,7 @@ WaveDef wave_def(int wave, int players) {
         auto wear = [&](int n, f32 at, f32 gap) { add(E::Assault, n, at, gap); d.spawns.back().bombs = d.spawns.back().count; };      // soldiers with a bomb, all of them
         auto dive = [&](int n, f32 at, f32 gap) { add(E::Drone, n, at, gap); d.spawns.back().bombs = d.spawns.back().count; };           // kamikaze drones
         switch (wave) {
-        case 1: d.title = "Early Birds"; d.hint = "Looters. They have to find you first."; d.alive_cap = 5; add(E::Looter, 8, 2, 2.4f); break;
+        case 1: d.title = "Early Birds"; d.hint = "Looters. They have to find you first."; d.alive_cap = 8; add(E::Looter, 8, .5f, 1.f); break;
         case 2: d.title = "Doorbusters"; d.hint = "Twice as many. Watch the side door, too."; d.alive_cap = 11; add(E::Looter, 15, 1, 1.1f); add(E::Assault, 6, 5, 2.6f); break;
         case 3: d.title = "Limited Quantities"; d.hint = "Dogs. They always know where you are."; d.alive_cap = 13; add(E::Looter, 14, 1, 1.1f); add(E::Assault, 9, 4, 2.2f); add(E::Dog, 4, 14, 3); break;
         case 4: d.title = "While Supplies Last"; d.hint = "Machine gunners, shields, and one area goes dark."; d.alive_cap = 13; add(E::Looter, 12, 1, 1.2f); add(E::Assault, 10, 4, 1.9f); add(E::Riot, 3, 5, 4); add(E::Dog, 2, 10, 4); add(E::Heavy, 2, 12, 12); d.brownouts = 1; break;

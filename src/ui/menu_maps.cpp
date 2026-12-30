@@ -14,7 +14,7 @@ void map_scene(UiDrawList& d, Rect r, const UiMap* q, f32 zoom, Color tint) {
     uv.x = (1 - uv.w) * .5f; uv.y = (1 - uv.h) * .5f; ui_image(d, t, r, tint, uv);
 }
 void maps_open(MenuState& m, int what, Settings& cfg) {
-    if (!maps_offer()) { if (what == MAPS_SOLO) { m.out.act = MenuAct::Solo; m.out.map = "store"; } else if (what == MAPS_HOST) menu_go(m, Screen::Host); return; }
+    if (!maps_offer()) { if (what == MAPS_SOLO) start_page_open(m, START_SOLO, "store", cfg); else if (what == MAPS_HOST) menu_go(m, Screen::Host); return; }
     m.maps_for = what; m.maps_from = what == MAPS_LOBBY || m.now == Screen::GameOver || m.now == Screen::Victory ? m.now : Screen::Main; if (what != MAPS_LOBBY) rooms_back(m, what == MAPS_SOLO ? "solo" : "host");
     menu_go(m, Screen::Maps); const UiMap* q = map_by_id(cfg.map); if (!q || !q->here) q = &ui_env().maps[0]; m.g.focus_on(ID("map", q->number));
 }
@@ -43,7 +43,7 @@ void maps_page(MenuState& m, Settings& cfg, const UiInput& in, UiDrawList& d) {
     g.end({d.width * .5f, 560}, 1, {0, 14 * (1 - show)}, show); f32 x = 112; const bool back = foot(m, d, x, "back", "Esc", "Back") || in.back;
     if (go) {
         const bool same = lobby && ui_env().map && ui_env().map->card.id == go->id; if (cfg.map != go->id) { cfg.map = go->id; m.out.save = true; }
-        if (m.maps_for == MAPS_HOST) menu_go(m, Screen::Host); else if (same) menu_go(m, m.maps_from); else { m.out.act = lobby ? MenuAct::SetMap : MenuAct::Solo; m.out.map = go->id; }
+        if (m.maps_for == MAPS_HOST) menu_go(m, Screen::Host); else if (same) menu_go(m, m.maps_from); else if (lobby || go->climb) { m.out.act = lobby ? MenuAct::SetMap : MenuAct::Solo; m.out.map = go->id; } else start_page_open(m, START_SOLO, go->id, cfg);
     } else if (back) menu_go(m, m.maps_from);
 }
 } // namespace bf

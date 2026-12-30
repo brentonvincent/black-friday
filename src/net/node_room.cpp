@@ -15,7 +15,7 @@ void Node::join(const NetRoom& r, u64 before) {
 }
 void Node::visit(const NetRoom& r, std::string_view address, HaulIn* in) {
     visiting = true; taking = in; room = r; room.name = room_name(r.name);
-    if (r.open_to_all || room_fold(r.password).empty() || room_fold(room.name).empty()) { halted = true; status = why = "Only the host of a private room can give you their version."; final = true; set_state(NetState::Failed); return; }           // whoever only claims to be a room with a password does not get this far: it was typed here
+    if (room_fold(room.name).empty() || (!r.open_to_all && room_fold(r.password).empty())) { halted = true; status = why = "This room has a password. Type it as well."; final = true; set_state(NetState::Failed); return; }           // a public room needs only its name: the list knows the rest
     if (!address.empty()) return join_address(std::string(address.substr(0, address.find_first_of(" \t"))) + " " + room.name, r.password);
     join(room);
 }
@@ -45,7 +45,6 @@ void Node::join_address(std::string_view text, std::string_view password) {
 void Node::seek() { Peer& p = peers[0]; p.used = true; p.since = now; io.random(p.secret.data(), 32); x25519_public(p.pub.data(), p.secret.data()); if (looking) set_state(NetState::Finding); describe(); }
 void Node::enter(const ListedRoom& r) {                     // the list has it: now we know what the keys are made of
     if (r.note.locked && room_fold(room.password).empty()) return fail("This room has a password. Type it as well.");
-    if (visiting && !r.note.locked) { final = true; return fail("Only the host of a private room can give you their version."); }
     if (!visiting && other_version(r.note, cfg.build) && (!r.note.locked || r.note.version.empty())) { room.open_to_all = !r.note.locked; return fail_other(r.note.host, r.note.version, r.note.flags); }         // a room with a password: the host says more, but only to somebody who knows it
     looking = false; known = true; began = now; number = r.note.id; room.name = r.note.name; room.open_to_all = !r.note.locked; if (!r.note.locked) room.password.clear();
     if (r.home && r.at) typed.insert(typed.begin(), r.at);
@@ -97,6 +96,7 @@ void Node::host(const NetRoom& r) {
 }
 bool Node::guests() const { for (const Peer& p : peers) if (p.used && p.joined && !p.gone_at) return true; return false; }
 void Node::opening_step() {
+    if (const bool g = room.open_to_all && gives(); g != says_gives) { says_gives = g; for (Broker& b : brokers) if (b.ready) soon(b, 0); }          // our files have been counted by now: the list shall know
     if (!told) { int n = 1; for (const Peer& p : peers) n += p.used && p.joined && !p.gone_at; tell(n, 0, about.map); told = false; }
     for (size_t i = 0; i < brokers.size(); i++) {
         Broker& b = brokers[i]; if (!b.ready || now < b.tell_at) continue;
@@ -145,7 +145,7 @@ void Node::give_way() {
 }
 
 // ---- our line in the list ----
-std::vector<u8> Node::sealed(const RoomNote& n) { std::array<u8, 12> nonce; io.random(nonce.data(), 12); return note_seal(n, nonce); }
+std::vector<u8> Node::sealed(const RoomNote& n) { RoomNote a = n; if (a.kind == RoomNote::Open) a.flags = !a.locked && gives() ? NOTE_GIVES : 0; std::array<u8, 12> nonce; io.random(nonce.data(), 12); return note_seal(a, nonce); }          // a public room says in the list that it can hand on its version. One with a password says it only to somebody who knows it
 void Node::soon(Broker& b, f64 delay) { b.tell_at = std::min(b.tell_at, std::max(now + delay, b.told_at + 3)); }
 void Node::tell(int players, int wave, int map) {
     if (!hosting) return;

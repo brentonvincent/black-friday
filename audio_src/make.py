@@ -10,7 +10,7 @@ sys.path.insert(0, HERE)
 import bfw, recipes
 import synth as S
 
-GROUPS = ["guns", "guns_more", "impacts", "foley", "upper", "launchers", "creatures", "voices", "machines", "vehicles", "tank", "doors", "ambience", "sky", "ui", "music"]
+GROUPS = ["guns", "guns_more", "raygun", "sight", "impacts", "foley", "upper", "launchers", "creatures", "voices", "machines", "vehicles", "tank", "doors", "ambience", "sky", "ui", "music"]
 MANIFEST = os.path.join(HERE, "manifest.json")
 
 

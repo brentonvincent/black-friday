@@ -1,4 +1,4 @@
-// Black Friday - a newer version of the game on its way from the host of a private room to a guest, beside a running match.
+// Black Friday - a newer version of the game on its way from the host of a room to a guest, beside a running match.
 // Only bytes, numbers and time: no sockets, no files, no threads. What the pieces belong to is decided in session/update.h: a guest asks for no file before a list that was
 // signed by the maker of the game (net/sign.h) has named it, with its size and its check sum. Before the player has clicked "Get it" it asks for nothing but the first pieces of a pack, its table of contents, and keeps
 // them in memory: they say how much there is to travel.

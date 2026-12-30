@@ -21,7 +21,7 @@ void Node::halt() {
 }
 void Node::fail_other(const std::string& host, const std::string& version, u8 flags) {            // different versions: with everything that is known, so that the player reads what to do about it
     other = {}; other.yes = true; other.host = host; if (!cfg.version.empty()) other.version = version;
-    if (!other.version.empty()) { const int o = version_order(other.version, cfg.version); other.newer = o > 0; other.older = o < 0; } other.gives = other.newer && (flags & NOTE_GIVES) && !room.open_to_all; other.takes = other.older && (flags & NOTE_TAKES); fail(OTHER_VERSION);
+    if (!other.version.empty()) { const int o = version_order(other.version, cfg.version); other.newer = o > 0; other.older = o < 0; } other.gives = other.newer && (flags & NOTE_GIVES); other.takes = other.older && (flags & NOTE_TAKES); fail(OTHER_VERSION);
 }
 void Node::fail(std::string text) { if (state == NetState::Failed) return; LOGI("net: %s (%s)", text.c_str(), diagnosis().c_str()); status = why = std::move(text); set_state(NetState::Failed); halt(); }
 

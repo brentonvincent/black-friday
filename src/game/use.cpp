@@ -15,7 +15,7 @@ bool interact_shop(const Interact& i, ShopKind& out) {
 f32 use_hold_time(const Sim& s, int t) {
     if (t >= USE_PICKUP && t < USE_PICKUP + MAX_PICKUPS && (s.pickups[t - USE_PICKUP].kind == PickupKind::Gun || s.pickups[t - USE_PICKUP].kind == PickupKind::Shield)) return TAKE_GUN_S;
     if (t < 0 || t >= USE_PICKUP) return 0;
-    if (t >= USE_ENEMY) return t - USE_ENEMY < MAX_ENEMIES && s.enemies[t - USE_ENEMY].state == EState::Knocked ? REBOOT_S : 1.f;
+    if (t >= USE_ENEMY) return t - USE_ENEMY < MAX_ENEMIES && s.enemies[t - USE_ENEMY].state == EState::Knocked ? REBOOT_S : t - USE_ENEMY < MAX_ENEMIES && s.enemies[t - USE_ENEMY].type == EnemyType::Sentry ? SENTRY_LOAD_S : 1.f;
     if (t >= USE_PLAYER) return t - USE_PLAYER < SIM_PLAYERS && s.players[t - USE_PLAYER].stance == Stance::Downed ? REVIVE_S : 0.f;
     if (t >= USE_CART || t >= (int)s.interacts.size()) return 0;
     switch (s.interacts[t].kind) { case Interact::Breaker: return BREAKER_S; case Interact::Medicine: return .8f; case Interact::Vending: return .5f; default: return 0; }
@@ -34,7 +34,7 @@ bool use_in_reach(const Sim& s, int pid, int t, f32 slack) {
 Deny use_check(const Sim& s, int pid, int t) {
     const Player& p = s.players[pid];
     if (t >= USE_PICKUP) return Deny::None;
-    if (t >= USE_ENEMY) { const Enemy& e = s.enemies[t - USE_ENEMY]; if (e.state == EState::Knocked) return Deny::None; return e.team == TEAM_PLAYERS && e.type == EnemyType::RoboDog && e.owner == pid ? (p.held().id == WeaponId::None || p.held().id == WeaponId::DartBlaster || wdef(p.held().id).projectile_speed > 0 ? Deny::WrongGun : Deny::None) : Deny::NoTarget; }
+    if (t >= USE_ENEMY) { const Enemy& e = s.enemies[t - USE_ENEMY]; if (e.state == EState::Knocked) return Deny::None; if (e.type == EnemyType::Sentry) return sentry_use(s, pid, e); return e.team == TEAM_PLAYERS && e.type == EnemyType::RoboDog && e.owner == pid ? (p.held().id == WeaponId::None || p.held().id == WeaponId::DartBlaster || wdef(p.held().id).projectile_speed > 0 ? Deny::WrongGun : Deny::None) : Deny::NoTarget; }
     if (t >= USE_PLAYER) return Deny::None;
     if (t >= USE_CART) return s.carts[t - USE_CART].pushed_by >= 0 ? Deny::NotNow : Deny::None;
     if (t < 0) return Deny::NoTarget;
@@ -66,6 +66,7 @@ int sim_use_target(const Sim& s, int pid, std::string* prompt) {
     for (int i = 0; i < SIM_PLAYERS; i++) if (i != pid && s.players[i].active && s.players[i].stance == Stance::Downed) offer(USE_PLAYER + i, s.players[i].body.pos + vec3{0, .5f, 0}, REACH_REVIVE, 2.f);     // a friend on the floor comes before everything else
     for (int i = 0; i < (int)s.interacts.size(); i++) if (const Deny why = use_check(s, pid, i); why != Deny::NotNow) offer(i, use_point(s.interacts[i]), REACH_USE, why == Deny::Empty ? -.3f : .15f + (s.interacts[i].kind == Interact::Breaker ? .3f : 0.f));      // a machine that is sold out steps back: it must not hide what lies in front of it
     for (int i = 0; i < MAX_ENEMIES; i++) { const Enemy& e = s.enemies[i]; if (e.type == EnemyType::RoboDog && (e.state == EState::Knocked || (e.alive() && e.team == TEAM_PLAYERS && e.owner == pid))) offer(USE_ENEMY + i, e.pos + vec3{0, .5f, 0}, REACH_ITEM, e.state == EState::Knocked ? .1f : -.1f); }
+    for (int i = 0; i < MAX_ENEMIES; i++) if (s.enemies[i].type == EnemyType::Sentry && sentry_use(s, pid, s.enemies[i]) != Deny::NotNow) offer(USE_ENEMY + i, s.enemies[i].pos + vec3{0, .65f, 0}, REACH_ITEM, -.02f);
     for (int i = 0; i < MAX_PICKUPS; i++) if (s.pickups[i].kind == PickupKind::Drink) offer(USE_PICKUP + i, s.pickups[i].pos + vec3{0, .15f, 0}, REACH_ITEM, .1f);
     for (int i = 0; i < MAX_PICKUPS; i++) if (const Pickup& q = s.pickups[i]; q.kind == PickupKind::Gun && std::all_of(std::begin(p.weapons), std::end(p.weapons), [&](const WeaponSlot& w) { return w.id != q.gun.id || sim_gun_is_worth(q.gun, w) || sim_gun_rounds(q.gun, w) > 0; })) { const vec3 v = q.pos - eye; const f32 at = dot(v, look) / std::max(length(v), .01f); if (at > .9f) offer(USE_PICKUP + i, q.pos + vec3{0, .06f, 0}, REACH_ITEM, at > .985f ? .13f : -.12f); }      /* looked straight at, it comes before a machine behind it. Otherwise the machine wins: guns lie everywhere */       // after a fight they lie everywhere: only the one he looks straight at, and only if nothing else is there
     for (int i = 0; i < MAX_PICKUPS; i++) if (const Pickup& q = s.pickups[i]; q.kind == PickupKind::Shield && (f32)q.amount > p.shield + 1.f) { const vec3 v = q.pos - eye; if (dot(v, look) > .8f * length(v)) offer(USE_PICKUP + i, q.pos + vec3{0, .1f, 0}, REACH_ITEM, -.04f); }
@@ -75,6 +76,7 @@ int sim_use_target(const Sim& s, int pid, std::string* prompt) {
 
     if (best >= USE_DOOR) say("Press F to open the door");
     else if (best >= USE_PICKUP) { const Pickup& q = s.pickups[best - USE_PICKUP]; const bool same = p.weapons[0].id == q.gun.id || p.weapons[1].id == q.gun.id, room = !same && (p.weapons[0].id == WeaponId::None || p.weapons[1].id == WeaponId::None), empty_it = q.kind == PickupKind::Gun && std::any_of(std::begin(p.weapons), std::end(p.weapons), [&](const WeaponSlot& w) { return w.id == q.gun.id && sim_gun_rounds(q.gun, w) > 0; }); say(empty_it ? std::string("Hold F to take its rounds") : q.kind == PickupKind::Shield ? std::string(p.shield > 0 ? "Hold F for a better shield" : "Hold F to take the riot shield") : q.kind != PickupKind::Gun ? std::string("Press F for a Rush Hour") : strf(room ? "Hold F to take the %s%s" : "Hold F to swap for the %s%s", small(weapon_kind(q.gun.id)).c_str(), TIER[std::min<int>(q.gun.tier, 3)])); }
+    else if (best >= USE_ENEMY && s.enemies[best - USE_ENEMY].type == EnemyType::Sentry) { const Deny why = use_check(s, pid, best); say(s.wave.phase != Phase::Fight ? std::string(why == Deny::Full ? "You carry as many sentry guns as you can" : "Hold F to fold up the sentry gun") : why == Deny::Money ? strf("Loading the sentry gun costs $%d", SENTRY_LOAD) : strf("Hold F to load and repair it: $%d", SENTRY_LOAD)); }
     else if (best >= USE_ENEMY) { const Enemy& e = s.enemies[best - USE_ENEMY]; say(e.state == EState::Knocked ? std::string(e.team == TEAM_PLAYERS ? "Hold F to repair the robot dog" : "Hold F to reboot the dog") : use_check(s, pid, best) != Deny::None ? std::string("The robot dog can't use this") : std::string("Hold F to swap guns")); }
     else if (best >= USE_PLAYER) say(strf("Hold F to help %s up", s.players[best - USE_PLAYER].name));
     else if (best >= USE_CART) say("Hold F to push the cart");
@@ -109,7 +111,7 @@ static void use_finish(Sim& s, int pid, int t) {
     Player& p = s.players[pid];
     if (t >= USE_PICKUP) { take_pickup(s, pid, t - USE_PICKUP, true); return; }
     if (t >= USE_ENEMY) {
-        Enemy& e = s.enemies[t - USE_ENEMY]; EnemyHost& h = pv(s).eh[t - USE_ENEMY];
+        Enemy& e = s.enemies[t - USE_ENEMY]; EnemyHost& h = pv(s).eh[t - USE_ENEMY]; if (e.type == EnemyType::Sentry) { if (sentry_use(s, pid, e) == Deny::None) sentry_used(s, pid, e); return; }
         if (e.state == EState::Knocked) {
             const bool ours = e.team == TEAM_PLAYERS && e.owner >= 0 && e.owner < SIM_PLAYERS && s.players[e.owner].active; const int whose = ours ? e.owner : pid;      // a friend's dog stays his
             int mine = 0; for (const Enemy& q : s.enemies) mine += q.alive() && q.state != EState::Knocked && q.team == TEAM_PLAYERS && q.type == EnemyType::RoboDog && q.owner == whose; if (mine >= s.caps.of(Cap::Dogs) || (e.team != TEAM_PLAYERS && helpers_there(s) >= MAX_HELPERS)) { deny(s, pid, Deny::Full); return; }

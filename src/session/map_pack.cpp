@@ -143,7 +143,9 @@ UpdateText map_text(const MapView& v) {
 
 // ================================================================ what is here ================================================================
 void maps_start(const std::string& folder) {
-    g_packs.clear(); std::error_code ec; if (std::none_of(cards().begin(), cards().end(), [](const MapCard& c) { return c.pack_bytes; })) return;
+    g_packs.clear(); std::error_code ec;
+    for (const char* gone : {"carrier"}) if (std::none_of(cards().begin(), cards().end(), [&](const MapCard& c) { return c.id == gone; })) std::filesystem::remove(home() + "/" + gone + ".pak", ec);      // the base in the sky was taken out with 2.1: its file would only lie around
+    if (std::none_of(cards().begin(), cards().end(), [](const MapCard& c) { return c.pack_bytes; })) return;
     std::filesystem::create_directories(home(), ec); if (std::filesystem::is_directory(home(), ec)) for (const auto& f : std::filesystem::directory_iterator(home(), ec)) if (const std::string n = f.path().filename().string(); n.size() > 1 && n[0] == '.' && (n.ends_with(".part") || n.ends_with(".new"))) { Fd k(::open(f.path().c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC)); struct stat st{}; if (k && !fstat(k.n, &st) && std::difftime(std::time(nullptr), st.st_mtime) > 600) ::unlink(f.path().c_str()); }       // left behind by a game that was switched off. Ten minutes: a second game may be at it right now
     for (const MapCard& c : cards()) if (c.pack_bytes && c.number > 0) {
         const std::string mine = home() + "/" + c.id + ".pak", theirs = folder.empty() ? "" : folder + "/maps/" + c.id + ".pak";
@@ -160,7 +162,6 @@ const std::vector<MapPack>& maps_packed() { return g_packs; }
 void map_look(const NetConfig& c, const NetOther& host, const MapCard& card) {
     Getter& g = G(); map_no(); g.cfg = c; g.from = host; g.card = card; g.v = {}; g.v.number = card.number; g.v.map = card.name; g.v.host = host.host; g.v.bytes = card.pack_bytes; g.list.clear(); g.offered = false; if (g.file && !g.file->is(card)) g.file.reset(); if (g.file) g.v.got = g.file->have(); go(MapStep::Look);
     if (!card.pack_bytes) return fail("This room plays " + card.name + ". Your copy of the game does not have this map. Get the whole game once more.");
-    if (host.room.open_to_all || host.room.password.empty()) return fail("This room plays " + card.name + ". You do not have this map yet. A friend can give it to you in a room with a password.");
     net_visit(c, host);
 }
 void map_yes() {

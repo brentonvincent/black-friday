@@ -18,7 +18,7 @@ static bool pipes_create() {
 }
 
 // ---- parts in files of their own (struct Part in internal.h). To add one: declare it there, name it here. Within a stage they run in this order.
-static const Part* const PARTS[] = {&part_sun, &part_rt, &part_bounce, &part_outline, &part_decals, &part_air, &part_rain, &part_sprites, &part_post, &part_lens};
+static const Part* const PARTS[] = {&part_sun, &part_rt, &part_bounce, &part_outline, &part_heat, &part_decals, &part_air, &part_rain, &part_sprites, &part_post, &part_lens};
 static bool g_part_on[std::size(PARTS)] = {};
 template <class F> static void parts(const F& f) { for (size_t i = 0; i < std::size(PARTS); i++) if (g_part_on[i]) f(*PARTS[i]); }
 void parts_size(bool create) { parts([&](const Part& p) { if (p.size) p.size(create); }); }

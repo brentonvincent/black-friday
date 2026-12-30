@@ -24,7 +24,7 @@ enum DrawFlags : u32 { DRAW_VIEWMODEL = 1, DRAW_NO_SHADOW = 2, DRAW_NO_REFLECT =
 // DRAW_HELD_BY << n on somebody's body and gun together with LIGHT_HELD_BY << n on his lamp (n 0..3): that lamp throws no shadow of him, or his own hands and gun would stand in the middle of the beam
 struct DrawItem {
     MeshId mesh = 0; mat4 xform, prev_xform; i32 bones = -1, prev_bones = -1;   // offsets into FrameInput::bones / prev_bones
-    u32 flags = 0; vec4 tint{1, 1, 1, 1}; f32 emissive = 1.f, wet = 0.f; vec3 outline; f32 outline_strength = 1.f; u64 submesh_mask = ~0ull; u32 key = 0;   // key: stable per object across frames
+    u32 flags = 0; vec4 tint{1, 1, 1, 1}; f32 emissive = 1.f, wet = 0.f; vec3 outline; f32 outline_strength = 1.f; u8 heat = 0; u64 submesh_mask = ~0ull; u32 key = 0;   // key: stable per object across frames. heat: how warm it is for the holographic sight, 1 .. 127, + 128 = a friend
 };
 enum class LightType : u8 { Point, Spot };
 enum LightFlags : u8 { LIGHT_SHADOW = 1, LIGHT_VOLUMETRIC = 2, LIGHT_SOFT_NEAR = 4, LIGHT_WALL = 8, LIGHT_HELD_BY = 16 };       // WALL: a lamp without shadow that hangs on an outer wall, `wall` points into the room: it reaches nothing behind the wall, nothing that is marked as outside and no outer side of the walls beside it
@@ -37,6 +37,7 @@ struct Decal { vec3 pos; quat rot; vec3 size{.1f, .1f, .1f}; u16 tex = 0; vec4 t
 struct Camera { vec3 pos; quat rot; f32 fov_y = 1.0f, viewmodel_fov_y = .9f, znear = .05f; };
 struct PostParams {
     f32 exposure = 1.f, damage = 0.f, low_health = 0.f, flash = 0.f, blur = 0.f, desaturate = 0.f, droplets = 0.f, dof_viewmodel = 0.f, dof_focus = 0.f, vignette = .3f, fade_black = 0.f; vec3 tint{1, 1, 1};
+    f32 heat = 0.f, heat_left = 1.f;                        // the glass of a holographic sight shows heat through walls: how much of it (0 = off), and how much charge is left
     f32 scope = 0.f, scope_power = 4.f; vec2 scope_at;       // 0..1: the eye is behind a scope, its round picture with the aiming mark takes over the screen. scope_power: 4 or 8, which mark. scope_at: where the middle of the rear lens is on the screen, in half picture heights from the middle, y up
 };                                                         // droplets: rain water on the visor/lens, 0..1
 // Baked light groups that mean the same on every map but the store (docs/ENGINE.md has those of the store): 1 to 11 are the areas 0 to 10. LIGHT_OUT: the twelfth area, or on a map that does not need it a group of its own (the bells of the carrier).

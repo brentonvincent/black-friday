@@ -72,8 +72,8 @@ bool bolt_step(const Sim& s, vec3& pos, vec3& vel, f32 g, f32 dt, int& enemy, Hi
 }
 
 namespace {
-struct Tally { int enemy; HitPart part; f32 damage; vec3 pos, dir; };
-struct Volley { Tally hit[24]; int n = 0; int marks = 0; };                                 // one trigger pull: pellets on the same body part become one claim
+struct Tally { int enemy; HitPart part; f32 damage; vec3 pos, dir; int ring = 0; };
+struct Volley { Tally hit[24]; int n = 0; int marks = 0, ring = 0; };                                 // one trigger pull: pellets on the same body part become one claim
 
 void hit_event(Sim& s, const Enemy& e, HitPart part, vec3 pos, vec3 dir, int pid, f32 damage) {
     const bool machine = is_machine(e.type);
@@ -104,18 +104,19 @@ Graze near_miss(const Sim& s, vec3 o, vec3 d, f32 len, f32 gone, f32 zoom, f32 m
     return g;
 }
 // One bullet, or `share` bullets' worth of shot: through people when the round is heavy, through shelves and boxes when it still has something left. Returns the distance to the first thing it hit.
+constexpr f32 HELI_NEAR = .6f;       // a helicopter is always far away: bullets lose less on the way to it, or everything but a machine gun would be a toy
 f32 trace(Sim& s, int pid, vec3 o, vec3 d, const WeaponSlot& w, Volley& v, f32 share) {
     const WeaponDef& def = wdef(w.id); constexpr f32 RANGE = 130.f; f32 gone = 0, keep = 1.f, first = RANGE; u64 skip = 0; bool grazed = def.pellets > 1; const f32 zoom = player_zoom(s.players[pid]), most = .30f;      // a shotgun needs no near misses: its circle is full of shot
     auto count = [&](int i, HitPart part, f32 dmg, vec3 at) {
         int k = 0; while (k < v.n && !(v.hit[k].enemy == i && v.hit[k].part == part)) k++;
-        if (k < v.n) v.hit[k].damage += dmg; else if (v.n < (int)std::size(v.hit)) v.hit[v.n++] = {i, part, dmg, at, d};
+        if (k < v.n) { v.hit[k].damage += dmg; v.hit[k].ring = std::min(v.hit[k].ring, v.ring); } else if (v.n < (int)std::size(v.hit)) v.hit[v.n++] = {i, part, dmg, at, d, v.ring};
         if (v.marks++ < 5) hit_event(s, s.enemies[i], part, at, d, pid, dmg);
     };
     for (int step = 0; step < 7 && keep > .12f && gone < RANGE; step++) {
         const RayHit wall = s.world.ray(o, d, RANGE - gone); f32 t; HitPart part = HIT_BODY; const int i = ray_enemies(s, o, d, wall.hit ? wall.t : RANGE - gone, t, part, skip, 0, true);
         if (i < 0 && !grazed) if (const Graze g = near_miss(s, o, d, wall.hit ? wall.t : RANGE - gone, gone, zoom, most, skip); g.enemy >= 0) { grazed = true; skip |= 1ull << g.enemy; count(g.enemy, HIT_BODY, weapon_damage(w, gone + g.t) * g.share * keep, g.at); }
         if (i >= 0) {
-            skip |= 1ull << i; count(i, part, weapon_damage(w, gone + t) * share * part_factor(part, def) * keep, o + d * t); if (s.enemies[i].team == TEAM_PLAYERS) continue;      // our own robot dog ran into it: it takes its share, the bullet flies on
+            skip |= 1ull << i; count(i, part, weapon_damage(w, (gone + t) * (s.enemies[i].type == EnemyType::AttackHeli ? HELI_NEAR : 1.f)) * share * part_factor(part, def) * keep, o + d * t); if (s.enemies[i].team == TEAM_PLAYERS) continue;      // our own robot dog ran into it: it takes its share, the bullet flies on
             first = std::min(first, gone + t);
             if (part == HIT_SHIELD ? def.penetration < 2.f : def.penetration < .45f) break;   // handgun and buckshot rounds stay in the body
             keep *= sat(.3f + .22f * def.penetration); continue;                             // same ray from the same origin, now ignoring this body
@@ -132,7 +133,9 @@ f32 trace(Sim& s, int pid, vec3 o, vec3 d, const WeaponSlot& w, Volley& v, f32 s
 void claim(Sim& s, int pid, const Enemy& e, HitPart part, WeaponId w, f32 damage, vec3 pos, vec3 dir, Hurt kind) { s.claims.push_back({(u8)pid, e.id, part, w, damage, pos, dir, (u8)kind}); }
 
 // A shotgun fills its whole sight circle, the one the HUD draws. Its shot is spread over 37 fixed places in there, most of it near the middle: whoever stands in the circle is always hit, and the closer to the middle the harder.
-struct ShotRing { int n; f32 r, weight; }; constexpr ShotRing RINGS[4] = {{1, 0.f, 1.f}, {6, .33f, .90f}, {12, .66f, .60f}, {18, .97f, .35f}}; constexpr int SPOTS = 37; constexpr f32 SPOTS_SUM = 1.f + 6 * .90f + 12 * .60f + 18 * .35f;
+// The circle grows on the way and a man does not, so from afar only a few of the places meet him. Whoever is touched at all takes at least this much of the whole shell, by the innermost ring that touches him: that is what makes it good against several at once, and still worth a shot down an aisle.
+constexpr f32 SHOT_LEAST[4] = {.30f, .26f, .20f, .15f};
+struct ShotRing { int n; f32 r, weight; }; constexpr ShotRing RINGS[4] = {{1, 0.f, 1.f}, {6, .33f, .90f}, {12, .66f, .70f}, {18, .97f, .50f}}; constexpr int SPOTS = 37; constexpr f32 SPOTS_SUM = 1.f + 6 * .90f + 12 * .70f + 18 * .50f;
 
 void fire_shot(Sim& s, int pid) {
     Player& p = s.players[pid]; PlayerLocal& l = pv(s).local[pid]; WeaponSlot& w = p.held(); const WeaponDef& d = wdef(w.id);
@@ -155,7 +158,12 @@ void fire_shot(Sim& s, int pid) {
         if (d.pellets <= 1) { const vec3 dir = aim(hash01(h) * TAU, cone * std::pow(hash01(h ^ 0x77u), .65f)); far = trace(s, pid, eye, dir, w, v, 1.f); s.events[slot].dir = dir; }
         else for (int k = 0; k < SPOTS; k++) {
             int i = k * 14 % SPOTS, ring = 0; while (i >= RINGS[ring].n) i -= RINGS[ring++].n;      // 14: the few of them that leave a visible mark come from all over the circle
-            const ShotRing& q = RINGS[ring]; const f32 turn = hash01(h ^ (0xF1u + (u32)ring * 77u)), t = trace(s, pid, eye, aim(((f32)i + turn) / (f32)q.n * TAU, cone * q.r), w, v, (f32)d.pellets * q.weight / SPOTS_SUM); if (k == 0) far = t;
+            const ShotRing& q = RINGS[ring]; v.ring = ring; const f32 turn = hash01(h ^ (0xF1u + (u32)ring * 77u)), t = trace(s, pid, eye, aim(((f32)i + turn) / (f32)q.n * TAU, cone * q.r), w, v, (f32)d.pellets * q.weight / SPOTS_SUM); if (k == 0) far = t;
+        }
+        if (d.pellets > 1) for (int i = 0; i < v.n; i++) {
+            const int who = v.hit[i].enemy; bool first = true; for (int k = 0; k < i; k++) first &= v.hit[k].enemy != who; if (!first || v.hit[i].part == HIT_SHIELD) continue;
+            f32 sum = 0; int ring = 3; for (int k = i; k < v.n; k++) if (v.hit[k].enemy == who) { sum += v.hit[k].damage; ring = std::min(ring, v.hit[k].ring); }
+            if (const f32 least = weapon_damage(w, dist(eye, v.hit[i].pos)) * (f32)d.pellets * SHOT_LEAST[ring]; sum > 0 && sum < least) for (int k = i; k < v.n; k++) if (v.hit[k].enemy == who) v.hit[k].damage *= least / sum;
         }
         std::sort(v.hit, v.hit + v.n, [](const Tally& a, const Tally& b) { return a.damage > b.damage; });      // the part that took the most decides how he falls
         s.events[slot].f = far; for (int i = 0; i < v.n; i++) claim(s, pid, s.enemies[v.hit[i].enemy], v.hit[i].part, w.id, v.hit[i].damage, v.hit[i].pos, v.hit[i].dir, Hurt::Bullet);

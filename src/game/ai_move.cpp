@@ -92,6 +92,7 @@ static vec3 round_things(const Sim& s, const Enemy& e, Mind& m, vec3 n, f32 r, f
 void walk(Turn& t, Enemy& e, Mind& m, vec3 dir, f32 speed) {
     Sim& s = t.s; const f32 r = body_radius(e.type); dir = flat(dir); m.walked = true; m.jam_t -= t.dt; if (m.hold_t > 0) { m.hold_t -= t.dt; dir = {}; }
     if (m.free_t > 0) { m.free_t -= t.dt; dir = m.free_dir; speed = std::max(speed, edef(e.type).speed_walk); }
+    if (lame(e)) speed = std::min(speed, LAME_SPEED);
     const bool deep = falls_on(s), thrown = deep && shoved(s, e); if (thrown) dir = {};      // on a map with edges: pushed, he finds no hold for a moment
     const bool go = length2(dir) > 1e-4f && speed > .05f; vec3 want{};
     if (go) { m.dir = damp(m.dir, normalize(dir), 12.f, t.dt); want = length2(m.dir) > .04f ? normalize(m.dir) : normalize(dir); if (m.free_t <= 0) want = round_things(s, e, m, want, r, t.dt); want *= speed; } else m.dir = {};
@@ -262,7 +263,7 @@ void search(Turn& t, Enemy& e, Mind& m, f32 slow, f32 fast, f32 turn) {
     const bool seen = m.square >= 0 && t.now - w.looked[(size_t)m.square] < .5;
     if (m.square < 0 || seen || m.goal_t <= 0) {
         if (seen && s.rng.chance(.3f)) m.wait = s.rng.range(.3f, .9f);                      // stands for a moment and listens
-        const Player* p = m.who >= 0 ? &s.players[m.who] : nullptr; if (m.lone < m.known_at) m.lone = t.now; const f32 pull = p ? lerpf(.08f, 1.1f, sat(std::max(((f32)(t.now - w.rumor[m.who].seen) - 12.f) / 40.f, ((f32)(t.now - m.lone) - 25.f) / 60.f))) : 0.f;      /* nobody has seen the player for a while, or he himself has looked for one for too long */ const bool inside = !p || !t.out[m.who]; f32 best = 1e9f; int found = -1, others[MAX_ENEMIES], n = 0;
+        const Player* p = m.who >= 0 ? &s.players[m.who] : nullptr; if (m.lone < m.known_at) m.lone = t.now; const bool early = s.wave.number <= EARLY_WAVES; /* in the first waves they do not wander about for long: they come to where the players are */ const f32 pull = p ? early ? lerpf(.55f, 1.6f, sat(((f32)(t.now - w.rumor[m.who].seen) - 2.f) / 10.f)) : lerpf(.08f, 1.1f, sat(std::max(((f32)(t.now - w.rumor[m.who].seen) - 12.f) / 40.f, ((f32)(t.now - m.lone) - 25.f) / 60.f))) : 0.f;      /* nobody has seen the player for a while, or he himself has looked for one for too long */ const bool inside = !p || !t.out[m.who]; f32 best = 1e9f; int found = -1, others[MAX_ENEMIES], n = 0;
         for (int i = 0; i < MAX_ENEMIES; i++) if (&t.w.minds[i] != &m && s.enemies[i].hostile() && w.minds[i].square >= 0) others[n++] = w.minds[i].square;
         for (int i = 0; i < (int)w.stand.size(); i++) {
             const vec3 at = w.stand[(size_t)i]; if (at.y < -50 || i == here || i == m.square) continue;

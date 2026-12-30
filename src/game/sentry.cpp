@@ -1,4 +1,4 @@
-// Black Friday - the sentry gun: bought at the gun counter, carried folded, put down on its tripod. It shoots at whoever it sees until its last round is gone, beeps, and blows up. Host only, except sentry_spot().
+// Black Friday - the sentry gun: bought at the gun counter, carried folded, put down on its tripod. It shoots at whoever it sees until its last round is gone. In every break it is loaded and repaired; while a wave is running that costs money. Shot to pieces it beeps and blows up. Host only, except sentry_spot().
 #include "game/ai.h"
 namespace bf {
 using namespace ai;
@@ -46,6 +46,7 @@ bool req_sentry(Sim& s, int pid, const Request& r) {
 void sentry_tick(Sim& s, Enemy& e, f32 dt) {
     MachineHost& m = pv(s).mh[enemy_index(s, e)]; e.state_t += dt; e.flags |= EF_SEEN; auto go = [&](EState n) { if (e.state != n) { e.state = n; e.state_t = 0; } };
     if (e.state == EState::Booting) { if (e.state_t >= SENTRY_BOOT_S) go(EState::Idle); return; }
+    if (!e.rounds) { go(EState::Idle); m.who = -1; m.next = 0; e.aim_pitch = damp(e.aim_pitch, -.42f, 3.f, dt); return; }      // empty: it lets its head hang and waits for somebody who loads it, or for the break
     const vec3 eye = e.pos + vec3{0, HEAD_UP, 0};
     if (m.who >= 0 && !s.enemies[m.who].hostile()) m.who = -1;
     if ((m.see_t -= dt) <= 0 || (m.who < 0 && m.see_t < .06f)) { m.see_t = .12f; m.who = pick(s, e, eye, m.who); }
@@ -54,9 +55,23 @@ void sentry_tick(Sim& s, Enemy& e, f32 dt) {
     const f32 wide = std::max(.10f, std::atan(.34f / std::max(.3f, length(to))));            // how far off it may point and still hit: an arm's length away a dog fills half its view
     if (std::fabs(off) > wide || std::fabs(rise) > wide) { go(EState::Aim); m.next = std::max(m.next, .06f); return; }
     go(EState::Fire); for (m.next -= dt; m.next <= 0 && e.rounds > 0; m.next += ROUND_S) { one_round(s, e, m.who); if (e.rounds % 6 == 0) sim_noise(s, e.pos, 26.f, e.owner); }      // it draws them to itself
-    if (!e.rounds) { e.state = EState::Dying; e.state_t = 0; s.emit({Ev::SentryEmpty, (i16)e.id, e.owner, 0, eye}); announce(s, Line::SentryEmpty); }
+    if (!e.rounds) { go(EState::Idle); s.emit({Ev::SentryEmpty, (i16)e.id, e.owner, 0, eye}); announce(s, Line::SentryEmpty); }
 }
-// Empty or shot to pieces: it beeps, then it blows up. True as long as this file looks after it.
+// Why F would do nothing at a sentry gun. While a wave is running everybody can load and repair one that needs it, for money. In the break its owner folds it up and takes it along: it is as good as new then.
+Deny sentry_use(const Sim& s, int pid, const Enemy& e) {
+    const Player& p = s.players[pid]; if (e.type != EnemyType::Sentry || e.team != TEAM_PLAYERS || !e.alive() || e.state == EState::Booting) return Deny::NotNow;
+    if (s.wave.phase == Phase::Fight) return e.rounds >= SENTRY_ROUNDS * 3 / 4 && e.hp >= e.hp_max * .75f ? Deny::NotNow : p.money < SENTRY_LOAD ? Deny::Money : Deny::None;
+    return e.owner != pid ? Deny::NotNow : p.sentries >= s.caps.of(Cap::Turrets) ? Deny::Full : Deny::None;
+}
+void sentry_used(Sim& s, int pid, Enemy& e) {
+    Player& p = s.players[pid]; const vec3 at = e.pos + vec3{0, .7f, 0}; const i16 id = (i16)e.id;
+    if (s.wave.phase == Phase::Fight) { sim_money(s, pid, -SENTRY_LOAD, (int)Pay::Spent); sentry_ready(e); } else { p.sentries++; pv(s).eh[enemy_index(s, e)] = EnemyHost{}; e = Enemy{}; }
+    s.emit({Ev::RoboBoot, (i16)pid, id, 2, at});
+}
+void sentry_ready(Enemy& e) { e.hp = e.hp_max; e.rounds = SENTRY_ROUNDS; }
+// The break: what stands there of ours is mended and loaded.
+void helpers_mend(Sim& s) { for (Enemy& e : s.enemies) if (e.alive() && e.team == TEAM_PLAYERS && e.state != EState::Knocked) { if (e.type == EnemyType::Sentry) sentry_ready(e); else if (e.type == EnemyType::RoboDog) e.armor = std::max(e.armor, DOG_ARMOR); } }
+// Shot to pieces: it beeps, then it blows up. True as long as this file looks after it.
 bool sentry_upkeep(Sim& s, Enemy& e, f32 dt) {
     if (e.type != EnemyType::Sentry || (e.state != EState::Dying && e.state != EState::Dead)) return false;
     e.state_t += dt; e.vel = {};

@@ -334,7 +334,17 @@ static void maniac(Turn& t, Enemy& e, Mind& m) {
     face(t, e, dir, 10.f); e.aim_yaw = e.yaw; e.aim_pitch = 0; flag(e, EF_CROUCH, false); walk(t, e, m, dir, e.state == EState::Throw ? CORD_V : MANIAC_RUN);
 }
 
+// A leg is gone, he never stands up again. As soon as he sees somebody he lies still and shoots, worse than on his feet and with longer pauses; otherwise he drags himself to where he believes them to be. In the end he bleeds to death (ai_tick), so nobody has to look for him behind a shelf.
+static void cripple(Turn& t, Enemy& e, Mind& m) {
+    if (e.state == EState::Reload && reloading(t, e, m)) { stand(t, e, m); return; }
+    if (m.mag <= 0) { start_reload(t, e, m); stand(t, e, m); return; }
+    const bool may = m.sees && dist_xz(target_point(t, m), e.pos) < LAME_SHOOTS_M; if (may || m.burst > 0) { use_gun(t, e, m, target_point(t, m), may); stand(t, e, m); return; }
+    drop_aim(e, m); set(e, EState::Move); vec3 dir; const bool there = !knows(t, e, m) || go(t, e, m, believed(t, e, m), 2.f, dir);
+    if (there) { stand(t, e, m); glance(t, e, m, .9f); return; }
+    face(t, e, dir, 1.5f); walk(t, e, m, dir, LAME_SPEED); e.aim_yaw = wrap_pi(e.aim_yaw + wrap_pi(e.yaw - e.aim_yaw) * (1.f - std::exp(-5.f * t.dt))); e.aim_pitch = damp(e.aim_pitch, 0.f, 5.f, t.dt); if (t.s.rng.chance(t.dt * .22f)) say(t, e, m, Voice::Pain, 3.f);
+}
 void person(Turn& t, Enemy& e, Mind& m) {
+    if (lame(e) && !rushes(e)) { cripple(t, e, m); return; }
     if (rushes(e)) { m.throw_t = -1; if (e.state == EState::Throw || !(m.job == Job::Come && m.door >= 0 && !m.sees && arrive(t, e, m))) maniac(t, e, m); return; }
     if (m.throw_t < 0 && (m.job == Job::Come || m.job == Job::Stack || m.job == Job::Kick)) {
         // From the lot he only stops for a fight when he sees somebody worth it, and only some of them do: the others keep going.

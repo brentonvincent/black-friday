@@ -118,7 +118,7 @@ struct PipeHandle {
     explicit operator bool() const { return slot != 0; } friend bool operator==(PipeHandle a, std::nullptr_t) { return !a.slot; }      // only tells whether its shaders were found. Whether the card took them tells pipes_failed()
 };
 struct Pipe { PipeHandle h; VkPipelineBindPoint point = VK_PIPELINE_BIND_POINT_COMPUTE; };
-enum class Blend : u8 { Off, Premul, Alpha, Add };          // Premul: src + dst * (1 - a)
+enum class Blend : u8 { Off, Premul, Alpha, Add, Max };          // Premul: src + dst * (1 - a). Max: the larger of the two
 struct GfxPipeDesc { const char* vs; const char* fs = nullptr; std::vector<VkFormat> color; VkFormat depth = VK_FORMAT_UNDEFINED; Blend blend = Blend::Off; const char* name = nullptr; bool blend_all = false; u32 keep_alpha = 0; };      // blend_all: every image is blended, not only the first; keep_alpha: bit n = image n keeps its alpha
 Pipe pipe_compute(const char* shader);                      // file name without .spv, e.g. "cull.comp"
 Pipe pipe_graphics(const GfxPipeDesc& d);                   // cull mode, depth test/write/compare, depth bias, viewport and scissor are dynamic

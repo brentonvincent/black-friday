@@ -16,7 +16,7 @@ const char* line_text(Line l) {
         "Blackout. Reset all four breakers.", "Power is back.", "Flash Sale: 25% off next break.",
         "Saboteur heading for the Loading Dock.", "Saboteur heading for the Auto Center.", "Saboteur heading for Grocery.", "Saboteur heading for the Garden.", "Saboteur down. The lights stay on.",
         "Helicopter above. Watch the skylights.", "Juggernaut in the store.", "Teammate down.", "Shift complete. You made it.", "Everyone is down.", "Bombs on the way. Get clear.", "Gunship on station.", "Street power cut. Hold out.", "Breakers work again. Follow the green.",
-        "Attack helicopter. Shoot it down.", "Helicopters bring men. Shoot them down.", "Helicopter down.", "A tank in the parking lot.", "Tank destroyed.", "Sentry empty. Get clear.", "Robot dog lost.", "Drone lost."};
+        "Attack helicopter. Shoot it down.", "Helicopters bring men. Shoot them down.", "Helicopter down.", "A tank in the parking lot.", "Tank destroyed.", "Sentry gun empty. Load it.", "Robot dog lost.", "Drone lost."};
     return l < Line::COUNT ? T[(int)l] : "";
 }
 
@@ -60,7 +60,7 @@ int sim_add_player(Sim& s, const char* name, int slot) {
     if (slot < 0) { slot = 0; while (slot < SIM_PLAYERS && s.players[slot].active) slot++; } if (slot >= SIM_PLAYERS || s.players[slot].active) return -1;
     Player& p = s.players[slot]; p = Player{}; p.connected = true; p.skin = (u8)slot; std::snprintf(p.name, sizeof p.name, "%s", name && *name ? name : "Player"); starting_loadout(p);
     pv(s).ph[slot] = PlayerHost{}; pv(s).local[slot] = PlayerLocal{};
-    if (s.wave.phase != Phase::Lobby) p.money = std::min(4000, START_MONEY + 300 * std::max(0, s.wave.number - 1));                    // someone who joins late can still buy a proper gun
+    if (s.wave.phase != Phase::Lobby) p.money = std::max(std::min(4000, START_MONEY + 300 * std::max(0, s.wave.number - 1)), start_money(s.wave.number) / 2);                    // someone who joins late can still buy a proper gun
     vec3 at; f32 yaw; player_spawn_point(s, slot, at, yaw); place_player(s, slot, at, yaw); return slot;
 }
 f32 down_s(const Sim& s) { return s.down_pick ? clampf((f32)s.down_pick, 5.f, 240.f) : down_time(s.wave.number); }
@@ -87,7 +87,8 @@ void sim_start(Sim& s) {
     s.claims.clear(); pv(s).outbox.clear(); pv(s).glass_shot.clear(); s.skylights_broken.clear(); s.scan_t = 0; for (u32& w : s.map_state) w = 0; blocks_init(s); power_init(s); objects_init(s); doors_init(s);              // a second match in the same store starts from a tidy one
     for (int i = 0; i < SIM_PLAYERS; i++) if (s.players[i].active) { starting_loadout(s.players[i]); pv(s).ph[i] = PlayerHost{}; vec3 at; f32 yaw; player_spawn_point(s, i, at, yaw); place_player(s, i, at, yaw); }
     s.wave = WaveState{}; if (const MapRules* r = map_rules(s.map->name); r && r->init) r->init(s);
-    waves_begin_prep(s, 1, PREP_FIRST_S);
+    const int first = std::max(1, s.first_wave); for (Player& p : s.players) if (p.active) { p.money = start_money(first); if (first > 1) { p.plates = MAX_PLATES; p.plate_hp = PLATE_HP * MAX_PLATES; p.medkits = 2; } }      // who begins later has more to buy than time: the armor and the medkits are there already
+    waves_begin_prep(s, first, first > 1 ? PREP_LATE_S : PREP_FIRST_S);
 }
 
 // ---- the enemies' bodies and what the map shows of them ----
@@ -100,6 +101,8 @@ bool bomber_upkeep(Sim& s, Enemy& e, f32 dt) {
     else if (e.state_t > 1.f) { h = EnemyHost{}; e = Enemy{}; }      // nothing is left of him. The second is for those who watch over the network
     return true;
 }
+// The map of the players shows whoever one of them sees, whoever fires, whoever was hit a moment ago, and whoever makes a noise near one of them: boots, paws, engines. Who stands still or creeps along bent down is not on it until somebody sees him.
+constexpr f32 HEARD_M = 45.f, HEARD_SPEED = .8f;
 static void enemies_upkeep(Sim& s, f32 dt) {
     SimPriv& v = pv(s); const int left = s.wave.alive + s.wave.to_spawn; const bool mop_up = s.wave.phase == Phase::Fight && left <= 3;
     for (int i = 0; i < MAX_ENEMIES; i++) {
@@ -118,8 +121,9 @@ static void enemies_upkeep(Sim& s, f32 dt) {
         if (e.state == EState::Knocked) { falls_corpse(s, e, dt); if (!e.active()) continue; e.state_t += dt; if ((h.knocked_t -= dt) <= 0) { e.state = EState::Dead; e.state_t = 0; if (e.team == TEAM_PLAYERS) announce(s, Line::DogLost); } continue; }
         if (e.team == TEAM_PLAYERS) { e.flags |= EF_SEEN; if (e.type != EnemyType::Sentry && e.state == EState::Booting && e.state_t > 1.6f) { e.state = EState::Move; e.state_t = 0; } continue; }
         if (e.state == EState::Fire) h.seen_t = std::max(h.seen_t, 1.5f); else h.seen_t = std::max(0.f, h.seen_t - dt);
-        if ((s.tick + (u32)i) % 10 == 0) for (const Player& p : s.players) if (p.can_fight()) {
-            const vec3 d = enemy_center(e) - p.eye_pos(); const f32 l = length(d); if (l < 70.f && dot(d, p.look()) > l * .45f && sim_sight(s, p.eye_pos(), enemy_center(e))) { h.seen_t = std::max(h.seen_t, 2.5f); break; }
+        if ((s.tick + (u32)i) % 10 == 0) for (const Player& p : s.players) if (p.alive()) {      // whoever lies on the floor still has eyes and ears
+            const vec3 d = enemy_center(e) - p.eye_pos(); const f32 l = length(d); if (l < HEARD_M && !(e.flags & EF_CROUCH) && e.vel.x * e.vel.x + e.vel.z * e.vel.z > HEARD_SPEED * HEARD_SPEED) h.seen_t = std::max(h.seen_t, .6f);
+            if (l < 70.f && dot(d, p.look()) > l * .45f && sim_sight(s, p.eye_pos(), enemy_center(e))) { h.seen_t = std::max(h.seen_t, 2.5f); break; }
         }
         const bool seen = h.seen_t > 0 || s.scan_t > 0 || mop_up || (e.flags & EF_SABOTEUR); e.flags = (u8)(seen ? e.flags | EF_SEEN : e.flags & ~EF_SEEN);
     }
@@ -215,7 +219,7 @@ void sim_apply_claims(Sim& s, std::span<const HitClaim> claims) {
 static void pay_kill(Sim& s, Enemy& e, HitPart part, int pid, Hurt kind) {
     const EnemyDef& d = edef(e.type); EnemyHost& h = pv(s).eh[enemy_index(s, e)];
     if (pid >= 0 && pid < SIM_PLAYERS && s.players[pid].active) {
-        Player& p = s.players[pid]; p.kills++; if (p.stance == Stance::Downed && !pv(s).helper && s.two_kills) p.redeem = std::min(1.f, p.redeem + 1.f / STAND_KILLS); const bool head = part == HIT_HEAD && (kind == Hurt::Bullet || kind == Hurt::Bolt || kind == Hurt::Melee); if (head) p.headshots++;
+        Player& p = s.players[pid]; p.kills++; if (p.stance == Stance::Downed && !pv(s).helper && s.two_kills) p.redeem = std::min(1.f, p.redeem + 1.f / (f32)stand_kills(p.falls)); const bool head = part == HIT_HEAD && (kind == Hurt::Bullet || kind == Hurt::Bolt || kind == Hurt::Melee); if (head) p.headshots++;
         sim_money(s, pid, rushes(e) ? head ? MANIAC_PAY_HEAD : MANIAC_PAY : head ? d.reward_head : d.reward_body, (int)(head ? Pay::Headshot : Pay::Kill)); if (kind == Hurt::Melee) sim_money(s, pid, 50, (int)Pay::Knife);
     }
     for (int i = 0; i < SIM_PLAYERS; i++) if (i != pid && s.players[i].active && h.hurt_by[i] > e.hp_max * .15f) sim_money(s, i, is_vehicle(e.type) ? d.reward_body * 6 / 10 : 25, (int)Pay::Assist);
@@ -239,7 +243,7 @@ void hurt_enemy(Sim& s, Enemy& e, f32 damage, HitPart part, vec3 pos, vec3 dir, 
     if (!s.host || !e.alive() || e.state == EState::Knocked || !(damage > 0) || !std::isfinite(damage)) return;
     if (e.team == TEAM_PLAYERS) {                                                            // our robot dog can be shot by accident, and an explosion is the end of it. Everything else that is ours is safe from us
         if (pid >= 0 && (e.type != EnemyType::RoboDog || kind == Hurt::Melee)) return;
-        if (e.type == EnemyType::RoboDog) damage *= kind == Hurt::Blast ? 3.f : pid >= 0 ? .5f : 2.f; else if (e.type == EnemyType::Drone && kind != Hurt::Blast) damage *= DRONE_HURT;
+        if (e.type == EnemyType::RoboDog) damage *= kind == Hurt::Blast ? 3.f : pid >= 0 ? .5f : 2.f; else if (e.type == EnemyType::Drone && kind != Hurt::Blast) damage *= DRONE_HURT; else if (e.type == EnemyType::Sentry && kind == Hurt::Blast) damage *= .5f;
         const f32 k = HELPER_TOUGH[std::min<int>(helper_rule(s, e).tough, 3)]; damage = k > 0 ? damage / k : 0.f;
     }
     EnemyHost& h = pv(s).eh[enemy_index(s, e)]; const f32 before = e.hp, armor = e.armor; e.hit_seq++;
@@ -257,7 +261,7 @@ void hurt_enemy(Sim& s, Enemy& e, f32 damage, HitPart part, vec3 pos, vec3 dir, 
     if (part != HIT_HEAD && part != HIT_SHIELD && (part != HIT_LEG || big) && e.armor > 0) { const f32 take = std::min(e.armor, damage * (kind == Hurt::Blast ? .45f : weapon == WeaponId::None ? .6f : 1.f - wdef(weapon).pierce)); e.armor -= take; damage -= take; }
     e.hp -= damage; if (pid >= 0 && pid < SIM_PLAYERS) h.hurt_by[pid] += before - std::max(0.f, e.hp);
     if (pid >= 0 && pid < SIM_PLAYERS && s.players[pid].stance == Stance::Downed && !pv(s).helper && s.two_kills && edef(e.type).hp >= 300 && e.hp > 0) {      // nobody kills a Juggernaut with a pistol from the floor: hurting one of the big ones counts, too
-        Player& p = s.players[pid]; p.redeem = std::min(1.f, p.redeem + (e.type == EnemyType::Tank ? raw /* its hull stops a pistol, but the will counts: it may be the only one left to shoot at */ : before - e.hp + armor - e.armor) / (STAND_HURT * std::max(1.f, enemy_hp_scale(std::max(1, s.wave.number), player_count(s))) * STAND_KILLS)); }
+        Player& p = s.players[pid]; p.redeem = std::min(1.f, p.redeem + (e.type == EnemyType::Tank ? raw /* its hull stops a pistol, but the will counts: it may be the only one left to shoot at */ : before - e.hp + armor - e.armor) / (STAND_HURT * std::max(1.f, enemy_hp_scale(e.type, std::max(1, s.wave.number), player_count(s))) * (f32)stand_kills(p.falls))); }
     if (!quiet) { const bool machine = is_machine(e.type); s.emit({part == HIT_SHIELD ? Ev::ShieldHit : machine || armor > 0 ? Ev::ArmorHit : Ev::BloodHit, (i16)e.id, (i16)part, pid >= 0 ? (u32)pid : NOBODY, pos, dir, damage}); }
     if (e.hp <= 0) kill_enemy(s, e, damage, part, pos, dir, pid, weapon, kind);
     else if (e.team == TEAM_LIQUIDATORS) { h.seen_t = std::max(h.seen_t, 2.f); if (is_vehicle(e.type)) vehicle_hurt(s, e, pid); else ai_on_hurt(s, e, pid, damage * (weapon == WeaponId::None ? 1.f : 1.f + .5f * wdef(weapon).push)); }      // a heavy round throws him back more than its damage says

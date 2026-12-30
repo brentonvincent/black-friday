@@ -20,6 +20,7 @@ enum class PadKind : u8 { Xbox, PlayStation, Switch };      // whose signs stand
 struct PadState {
     bool found = false, on = false, last = false;           // found: one is connected. on: the player uses it (Settings::pad, see plat_pad). last: the last thing he touched was the controller, so hints show its buttons
     PadKind kind = PadKind::Xbox; std::string name; int battery = -1;      // battery: percent, -1 unknown
+    u8 backs = 0;                                           // which buttons it has on its back: bit i = CODE_PAD + 16 + i (right, left, second right, second left)
     vec2 left, right; f32 lt = 0, rt = 0;                   // left, right: -1..1 as the hardware says, y up, without any dead zone. lt, rt: 0..1
     int again = 0; f32 again_t = 0;                         // the direction that is held in a menu and types again, like an arrow key
 };

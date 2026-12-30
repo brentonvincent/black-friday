@@ -4,7 +4,7 @@
 namespace bf {
 enum class EnemyType : u8;
 // ---- weapons ----
-enum class WeaponId : u8 { None, BoxCutter, StockingStuffer, ImpulseBuy, PriceCheck, ExpressLane, AssemblyRequired, NightShift, Doorbuster, BulkBuy, Layaway, RainCheck, DartBlaster, Clearance, FreeDelivery, TwoForOne, ThreeForTwo, SpecialOrder, Stampede, SpinCycle, RestockingFee, CarryOut, Overstock, OldStock, FinalSale, SelfCheckout, FamilySize, TriplePoints, SeasonalItem, NextDay, Wholesale, COUNT };      // Clearance = bazooka, FreeDelivery = rocket launcher, TwoForOne = double-barrel shotgun, ThreeForTwo = burst pistol, SpecialOrder = marksman rifle, Stampede = automatic shotgun, SpinCycle = minigun
+enum class WeaponId : u8 { None, BoxCutter, StockingStuffer, ImpulseBuy, PriceCheck, ExpressLane, AssemblyRequired, NightShift, Doorbuster, BulkBuy, Layaway, RainCheck, DartBlaster, Clearance, FreeDelivery, TwoForOne, ThreeForTwo, SpecialOrder, Stampede, SpinCycle, RestockingFee, CarryOut, Overstock, OldStock, FinalSale, SelfCheckout, FamilySize, TriplePoints, SeasonalItem, NextDay, Wholesale, RayGun, COUNT };      // Clearance = bazooka, FreeDelivery = rocket launcher, TwoForOne = double-barrel shotgun, ThreeForTwo = burst pistol, SpecialOrder = marksman rifle, Stampede = automatic shotgun, SpinCycle = minigun, RayGun = "Everything Must Go"
 enum class WeaponClass : u8 { Melee, Pistol, MachinePistol, Smg, Rifle, Shotgun, Lmg, Sniper, Crossbow, Wonder, Launcher };
 enum class FireMode : u8 { Melee, Semi, Auto, Pump, Bolt };
 enum AttachBits : u16 { ATT_REDDOT = 1, ATT_HOLO = 2, ATT_SCOPE = 4, ATT_SUPPRESSOR = 8, ATT_GRIP = 16, ATT_EXTMAG = 32, ATT_LASER = 64, ATT_SIGHTS = 7, ATT_FOUND = 128 };      // ATT_FOUND is no part: this gun was picked up from a dead enemy, the ATM only pays scrap money for it
@@ -16,12 +16,13 @@ struct WeaponDef {
     f32 kick_pitch, kick_yaw, kick_back, recover;                                           // recoil degrees per shot, viewmodel push (m), recovery speed
     f32 range_near, range_far, falloff;                                                     // `damage` counts at range_near. Closer it grows, up to `close` times as much within three meters, farther away it falls to `falloff` at range_far
     f32 move_speed, noise_m, penetration; f32 projectile_speed, splash_radius, splash_damage; u16 allowed_attach;
+    bool beam() const { return cls == WeaponClass::Wonder && projectile_speed <= 0; }                       // the laser gun: light, not bullets
     f32 close = 1.f, pierce = .5f, push = 0, scare = 0, spin_s = 0, gap_s = 0, machines = 1.f;              // pierce: share of a hit that armor does not stop. push: 1 staggers a man, 2 throws him back. scare: rounds that whistle past make enemies duck and miss, 0..1. spin_s: so long until the first round leaves. gap_s: pause after a burst. machines: so many times the damage on helicopters, tanks, robot dogs and drones
 };
 extern const WeaponDef WEAPONS[(int)WeaponId::COUNT];
 inline const WeaponDef& wdef(WeaponId id) { return WEAPONS[(int)id]; }
 // The names on the price tags are jokes. These say what a gun is, in the same words everywhere: shop, prompts, HUD, ATM, bench, weekly ad.
-enum class GunGroup : u8 { Pistols, Submachine, Rifles, MachineGuns, Shotguns, Snipers, Explosive, COUNT };
+enum class GunGroup : u8 { Pistols, Submachine, Rifles, MachineGuns, Shotguns, Snipers, Explosive, Special, COUNT };
 const char* weapon_kind(WeaponId id);                       // "Submachine gun"
 const char* weapon_fires(WeaponId id);                      // "Automatic", "One shot per click", "Pump action", ...
 const char* weapon_good_for(WeaponId id);                   // six words at most: "Rooms and doorways"
@@ -66,12 +67,18 @@ WaveDef wave_def(int wave, int players);                                        
 constexpr int WAVES_PER_SHIFT = 10; inline int shift_of(int wave) { return (std::max(1, wave) - 1) / WAVES_PER_SHIFT; } inline int shift_end(int wave) { return (shift_of(wave) + 1) * WAVES_PER_SHIFT; }   // HUD shows "Wave 13 / 20"
 constexpr f32 SPAWN_MIN_DIST = 20.f;                                                        // never spawn closer than this to any player, nor in anyone's view
 constexpr f32 FLASH_SALE_CUT = .25f, FLASH_SALE_LIMIT_S = 100.f;                            // all four breakers restored within the limit = next prep is 25% off
-constexpr f32 PREP_FIRST_S = 25.f, PREP_S = 35.f, PREP_DARK_S = 20.f;                       // the last one on top when a blackout wave ends and breakers are still off
+constexpr f32 PREP_FIRST_S = 25.f, PREP_S = 35.f, PREP_EARLY_S = 20.f; constexpr int EARLY_WAVES = 5; constexpr f32 PREP_DARK_S = 20.f;                       // the last one on top when a blackout wave ends and breakers are still off
 constexpr f32 BLACKOUT_AT_S = 6.f;                                                          // seconds into a blackout wave until the lights go out
-f32 enemy_hp_scale(int wave, int players);                                                  // health and armor: tiny in wave 1, where any hit is enough, up to 1 in wave 10, above it from wave 12 on. More players make them tougher only after the first shift
-constexpr int STAND_KILLS = 2; constexpr f32 STAND_HURT = 150.f;                              // down: so many kills bring a player back to his feet. A big one that is only hurt counts one kill for every STAND_HURT
+f32 enemy_hp_scale(int wave, int players);                                                  // health and armor of the ordinary ones: tiny in wave 1, where any hit is enough, 1 in wave 10, 1.3 in wave 20, and there it stays: a gun does the same in wave 50. Later waves have more of them, not harder ones. More players make them tougher only after the first shift
+f32 enemy_hp_scale(EnemyType t, int wave, int players);                                      // the same, and for the big ones (Riot, Heavy, robot dog, Juggernaut, helicopter): 1.5 in wave 20, 1.8 in wave 30, and no more after that
+constexpr int STAND_KILLS = 2, STAND_KILLS_MOST = 5; inline int stand_kills(int falls) { return std::clamp(STAND_KILLS + falls - 1, STAND_KILLS, STAND_KILLS_MOST); }      // falls: how often he has gone down in this wave. Every time after the first it costs one more
+constexpr f32 STAND_HURT = 150.f;                              // down: so many kills bring a player back to his feet. A big one that is only hurt counts one kill for every STAND_HURT
 f32 down_time(int wave);                                                                    // so long he has for it, or for a friend to come: 30 s in wave 1, more with every wave, a minute from wave 11 on
-WeaponSlot stand_gun(int wave);                                                             // the pistol in his hand while he lies there. Stronger in later waves, so that about three hits stay enough
+WeaponSlot stand_gun(int wave);                                                             // the pistol in his hand while he lies there: about three hits are enough for an ordinary one. Never better than what he could carry himself
+constexpr int START_STEP = 5, START_FREE = 11; constexpr f32 PREP_LATE_S = 120.f;               // a match can begin at wave 1, 6, 11, 16 and so on: up to START_FREE for everybody, further up to the wave after the best one so far. Then the first break is longer, there is a lot to buy
+inline bool start_open(int wave, int best) { return wave == 1 || (wave > 1 && (wave - 1) % START_STEP == 0 && (wave <= START_FREE || wave <= best + 1)); }
+inline int start_last(int best) { int w = START_FREE; while (start_open(w + START_STEP, best)) w += START_STEP; return w; }      // the latest one he may begin at
+int start_money(int wave);                                                                  // what everybody has in his pocket when a match begins there: about a third of what one would have earned on the way
 f32 enemy_aim(int wave);                                                                    // share of EnemyDef::gun_accuracy: .60 in wave 1, .78 in wave 10, 1 in wave 20, never above 1.3. Climbs evenly, so that no wave comes as a shock
 f32 enemy_skill(int wave);                                                                  // .55 in wave 1 up to 1 in wave 10: how clever they are; reaction time and pauses / skill
 int wave_alive_cap(const WaveDef& d, int players);                                          // how many may be on the floor at once: alive_cap x 1.65 for two, 2.1 for three, 2.55 for four, never above ALIVE_CAP
@@ -79,7 +86,7 @@ constexpr int AMMO_LEAST = 50;                              // with less money t
 constexpr int START_MONEY = 500; constexpr f32 PLAYER_HP = 100.f, LOW_HP = 45.f, PLATE_HP = 50.f; constexpr int MAX_PLATES = 2, MAX_FRAGS = 4, MAX_CLAYMORES = 3, MAX_SENTRIES = 2, MAX_SMOKES = 3;
 constexpr f32 SHIELD_HP = 400.f;                             // what a riot shield can take before it breaks
 constexpr f32 CLAY_REACH_M = 8.f, CLAY_WEDGE = 55 * DEG;     // a claymore blows forward: so far, and so far to each side
-constexpr int SENTRY_ROUNDS = 250; constexpr f32 SENTRY_REACH_M = 28.f, SENTRY_BOOT_S = 1.2f, SENTRY_BEEP_S = 1.5f;      // it unfolds, and it beeps before it blows up
+constexpr int SENTRY_ROUNDS = 600, SENTRY_LOAD = 400;      /* what it costs to load and repair one while they are coming; in the break it is free */ constexpr f32 SENTRY_REACH_M = 28.f, SENTRY_BOOT_S = 1.2f, SENTRY_BEEP_S = 1.5f, SENTRY_LOAD_S = 1.5f;      // it unfolds; shot to pieces it beeps before it blows up; so long F is held to load it or to fold it up
 constexpr f32 BOMB_BEEP_S = 5.5f;                           // whoever wore a bomb counts down for so long once he is dead, then it blows up
 inline f32 bomb_beeps(f32 t) { t = t < 0 ? 0 : t > BOMB_BEEP_S ? BOMB_BEEP_S : t; return 1.6f * t + 9.4f * t * t * t / (3.f * BOMB_BEEP_S * BOMB_BEEP_S); }      // how many beeps he has given after t seconds: slowly at first, eleven a second in the end
 // How many of something each player may have. The host chooses it for everybody (Settings, Game); the numbers here are the usual ones. Turrets: so many standing, and so many more in his bag. Drones and dogs: at the same time. The rest: in his bag.

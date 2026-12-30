@@ -192,8 +192,38 @@ static void leans_while_he_aims() {                             // the buttons o
     Scene1 t; t.p.marking = true; t.d.put(LT, true); t.frame(20); t.d.tap(RIGHT, .1f); CHECK(t.d.q.lean == 0, "leans while he marks a target");
 }
 
+// ---- the button for Use makes him run, too ----
+static const MapData& ground() { static const MapData& map = *[] { auto* m = new MapData; map_make_test(*m); return m; }(); return map; }
+struct Ground : Scene1 {                                        // the same on the test map, where there can be something to pick up and somebody to help
+    explicit Ground(int fps) : Scene1(fps) { log_set_level(LogLevel::Warn); sim_init(*s, ground(), 1, true); sim_add_player(*s, "Test"); sim_add_player(*s, "Friend"); for (Pickup& q : s->pickups) q = {}; p.body.pos = {0, 0, 0}; p.yaw = p.pitch = 0; p.weapons[0] = {WeaponId::AssemblyRequired, 0, 0, 12, 90}; p.cur = 0; s->players[1].body.pos = {30, 0, 0}; }
+    bool runs() const { return d.q.down & BTN_SPRINT; } void ahead(f32 x = 0) { d.in.pad.left = {x, 1}; }
+};
+static void running_with_use() {
+    for (const int fps : {30, 60, 144, 300}) {
+        const auto n = [&](f32 s) { return std::max(1, (int)std::lround(s * (f32)fps)); };
+        {   Ground c(fps); c.ahead(); c.frame(5); CHECK(sim_use_target(*c.s, 0) < 0, "something is in reach here"); CHECK(c.d.tap(X, .1f) == BTN_RELOAD && !c.runs(), "a short press on the way: a new magazine, and nobody runs (%x)", c.d.pressed);
+            c.d.pressed = 0; c.d.put(X, true); c.frame(n(.12f)); CHECK(!c.runs(), "runs too early"); c.frame(n(.18f)); CHECK(c.runs() && !(c.d.pressed & (BTN_RELOAD | BTN_USE)) && !(c.d.q.down & (BTN_RELOAD | BTN_USE)), "held: he runs, and the button does nothing else (%x)", c.d.pressed);
+            c.d.in.pad.right = {1, 0}; const f32 yaw = c.d.c.yaw; c.frame(n(.6f)); CHECK(c.runs() && std::fabs(c.d.c.yaw - yaw) > .5f, "he runs on while he turns"); c.d.in.pad.right = {}; c.d.put(X, false); c.frame(n(.5f)); CHECK(c.runs(), "and after he has let go"); c.ahead(.6f); c.frame(n(.3f)); CHECK(c.runs(), "round a bend"); c.d.in.pad.left = {}; c.frame(n(.4f)); CHECK(!c.runs(), "until he stops"); c.ahead(); c.frame(n(.5f)); CHECK(!c.runs(), "then he walks"); }
+        {   Ground c(fps); c.p.weapons[0].mag = (u16)weapon_mag_size(c.p.weapons[0]); c.ahead(); c.frame(5); c.d.pressed = 0; c.d.put(X, true); c.frame(); CHECK(c.runs() && !(c.d.pressed & BTN_RELOAD), "with a full magazine he runs at once"); }
+        {   Ground c(fps); c.d.pressed = 0; c.d.put(X, true); c.frame(); CHECK(c.d.pressed & BTN_RELOAD, "standing: a new magazine at once"); c.frame(n(.3f)); CHECK(!c.runs(), "nobody runs on the spot"); c.ahead(); c.frame(n(.1f)); CHECK(c.runs(), "and off he runs with the button still down"); }
+        {   Ground c(fps); c.ahead(); c.d.put(X, true); c.frame(n(.4f)); CHECK(c.runs(), "runs"); c.d.put(LT, true); c.frame(n(.2f)); CHECK(!c.runs() && c.d.q.down & BTN_ADS, "aiming comes first"); c.d.put(LT, false); c.frame(n(.1f)); CHECK(c.runs(), "then he runs again, the button is still down"); c.d.put(RT, true); c.frame(n(.2f)); CHECK(!c.runs() && c.d.q.down & BTN_FIRE, "so does firing"); c.d.put(RT, false);
+            c.frame(n(.1f)); c.d.put(B, true); c.frame(); CHECK(c.d.q.down & BTN_CROUCH && c.runs(), "B while he runs: a slide"); c.d.put(B, false); c.p.stance = Stance::Slide; c.frame(n(.4f)); CHECK(c.d.q.down & BTN_CROUCH, "the slide goes on"); c.p.stance = Stance::Crouch; c.frame(3); CHECK(!(c.d.q.down & BTN_CROUCH) && c.runs(), "after the slide he is up and runs on"); }
+        {   Ground c(fps); c.d.cfg.pad_run = false; c.ahead(); c.frame(5); c.d.pressed = 0; c.d.put(X, true); c.frame(); CHECK(c.d.pressed & BTN_RELOAD, "switched off: the short press at once, as before"); c.frame(n(.5f)); CHECK(!c.runs(), "switched off: nobody runs"); }
+        {   Ground c(fps); c.s->pickups[0].kind = PickupKind::Gun; c.s->pickups[0].id = 3; c.s->pickups[0].ttl = 60; c.s->pickups[0].gun.id = WeaponId::NightShift; c.s->pickups[0].pos = c.p.body.pos + vec3{0, .1f, -1.1f}; c.d.c.pitch = c.p.pitch = -50 * DEG; c.d.c.yaw = c.p.yaw = 0; c.frame(3); if (const int t = sim_use_target(*c.s, 0); t >= USE_PICKUP) { c.ahead(); c.d.pressed = 0; c.d.put(X, true); c.frame(n(.4f)); CHECK(c.d.pressed & BTN_USE && !c.runs(), "over a gun the long press picks it up (%x)", c.d.pressed); } else CHECK(false, "no gun in reach: %d", t); }
+        {   Ground c(fps); Player& f = c.s->players[1]; f.stance = Stance::Downed; f.health = 0; f.bleed = 30; f.body.pos = {0, 0, -9}; c.ahead(); c.d.put(X, true); c.frame(n(.4f)); CHECK(c.runs() && !(c.d.q.down & BTN_USE), "runs to a friend on the floor"); c.d.pressed = 0; f.body.pos = {0, 0, -1.1f}; c.d.c.pitch = -50 * DEG; c.frame(3); if (sim_use_target(*c.s, 0) == USE_PLAYER + 1) { CHECK(c.d.pressed & BTN_USE && c.d.q.down & BTN_USE, "and helps him with the same press"); c.frame(n(1.f)); CHECK(c.d.q.down & BTN_USE, "for as long as he holds it"); c.d.put(X, false); c.frame(2); CHECK(!(c.d.q.down & BTN_USE), "and no longer"); } else CHECK(false, "the friend is not in reach: %d", sim_use_target(*c.s, 0)); }
+    }
+}
+static void buttons_on_the_back() {
+    constexpr int MR = CODE_PAD + 16, ML = CODE_PAD + 17, ML2 = CODE_PAD + 19; ui_env().radio.here = true;
+    { Scene1 c; c.d.put(ML, true); c.frame(); CHECK(controls_held(c.d.c, c.d.in, c.d.cfg, "radio"), "the left one talks at once"); c.frame(40); CHECK(controls_held(c.d.c, c.d.in, c.d.cfg, "radio"), "for as long as he holds it"); c.d.put(ML, false); c.frame(2); CHECK(!controls_held(c.d.c, c.d.in, c.d.cfg, "radio"), "and no longer"); c.d.put(UP, true); c.frame(20); CHECK(controls_held(c.d.c, c.d.in, c.d.cfg, "radio"), "the d-pad still talks, too"); c.d.put(UP, false); c.frame(3); }
+    { Scene1 c; c.d.in.pad.left = {0, 1}; c.frame(3); c.d.tap(MR, .05f); c.frame(60); CHECK(c.d.q.down & BTN_SPRINT, "the right one runs"); }
+    { Scene1 c; c.d.cfg.pad_back = {"", "", "", "melee"}; CHECK(c.d.tap(ML2, .1f) == BTN_MELEE && c.d.tap(MR, .1f) == 0, "what he has chosen himself: %x", c.d.pressed); c.d.put(ML, true); c.frame(9); CHECK(!controls_held(c.d.c, c.d.in, c.d.cfg, "radio"), "nothing on it"); }
+    { Scene1 c; auto menu = [&](int n) { while (n--) { c.d.in.pad_codes(c.d.dt()); pad_buttons(c.d.c.pad, c.d.in, c.d.cfg, c.s.get(), 0, false, c.d.dt()); c.d.in.begin(); } return controls_held(c.d.c, c.d.in, c.d.cfg, "radio"); }; c.d.put(ML, true); CHECK(menu(1) && menu(30), "it talks in the lobby, too"); c.d.put(ML, false); CHECK(!menu(1), "and stops"); }
+    ui_env().radio.here = false;
+}
+
 int main(int argc, char** argv) {
     if (argc > 1 && !std::strcmp(argv[1], "points")) { table(); ranges(); return 0; }
-    leans_while_he_aims(); default_buttons(); two_on_a_button(); own_buttons(); walking(); menus(); looking(); aim_help(); rumble();
+    leans_while_he_aims(); default_buttons(); two_on_a_button(); own_buttons(); running_with_use(); buttons_on_the_back(); walking(); menus(); looking(); aim_help(); rumble();
     std::printf("controller %s (%d checks)\n", failed ? "FAILED" : "ok", checks); return failed ? 1 : 0;
 }

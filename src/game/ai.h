@@ -61,6 +61,7 @@ struct Mind {
     vec3 center, look_at; f32 goal_t = 0; int stage = 0;
     // hands
     int mag = 0, burst = 0, bursts = 0, lost = 0; f32 luck = 0, due = 1, vain = 0, stop = 0, raise = 0, rest = .3f, shot_t = 0, slot_t = 0; i8 slot = -1;                          // slot: the player at whom he may shoot right now, see Turn::firing. lost: rounds in a row that something stopped. luck: grows by the chance of every round he fires; when it reaches `due`, one hits. vain: for so long he has seen him and not hit him. stop: how close a push goes
+    f32 leg_sum = 0, bleed = 0;                             // what his legs have taken so far; for so long he has been lying there with one that is gone
     f32 voice_t = 0, stagger_t = 0, fall_t = 0, stagger_len = .38f, smoke_t = 4, throw_t = -1, glance = 0, glance_t = 0, glance_to = 0, armor0 = -1, stage_t = 0; int plates = 3;
     vec3 leap; bool bit = false; f32 lost_t = 0, shut_t = 0, press = 0; f64 wait_rush = 0;      /* press: how hard machine gun fire keeps his head down, 0 .. 1.8 */ vec3 entry; f32 entry_t = 0;      /* entry: a drone beside everything flies there, see to_a_floor() */      /* shut_t: for so long one of his own has stood in his line of fire */        // wait_rush: not before this time he thinks again about running at somebody who reloads
 };
@@ -98,7 +99,9 @@ enum class Hands : u8 { Low, Up, Burst };                   // gun low, raised, 
 
 // ---- small things ----
 inline bool human(E t) { return t != E::Dog && !is_machine(t); }
-inline f32 eye_height(const Enemy& e) { const EnemyDef& d = edef(e.type); return e.type == E::Drone ? .1f : human(e.type) ? d.height * (e.flags & EF_CROUCH ? .62f : .91f) : d.height * .85f; }
+// Somebody whose leg is gone (EF_LAME): so fast he drags himself along, so far he shoots, so hard a round of his pistol hits, and so long until he has bled to death (the last ones of a wave sooner). LAME_SHARE: so much of his health has to hit his legs before one gives way.
+constexpr f32 LAME_SPEED = .48f, LAME_SHOOTS_M = 24.f, LAME_BITE = 13.f, LAME_AIM = .40f, LAME_REST_S = 1.1f, LAME_S = 26.f, LAME_SHARE = .20f; constexpr int LAME_BURST = 3;
+inline f32 eye_height(const Enemy& e) { const EnemyDef& d = edef(e.type); return e.type == E::Drone ? .1f : lame(e) ? .56f : human(e.type) ? d.height * (e.flags & EF_CROUCH ? .62f : .91f) : d.height * .85f; }
 inline bool solid(const Enemy& e) { return e.alive() && e.rope_y < .6f && e.type != E::Drone && e.type != E::AttackHeli && e.state != EState::Knocked; }      // stands in the way of others. Over a robot dog that lies there everybody steps
 inline vec3 eye_of(const Enemy& e) { return e.pos + vec3{0, e.rope_y + eye_height(e), 0}; }
 // Where his bullets start: at the shoulder, a hand below the eyes. The two with the machine gun carry it at the hip, they have to come round a stack of boxes that they can look over.

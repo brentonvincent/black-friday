@@ -83,6 +83,15 @@ void about_thing(Shop& c, Rect q, const char* name, const char* ic, const char* 
     else for (int i = 0; i < (int)std::size(GOODS); i++) if (it && it->kind == GOODS[i].kind) { const int have = carried(p, i), then = std::min(have + 1, most(c, i)); row("You carry", (f32)have / most(c, i), (f32)then / most(c, i), strf("%d", have), strf("%d", then)); }
     const Rect b{x, q.y + q.h - 72, wd, 54}; if (on) { ui_round(d, b, 4, rgba(0xF6CE46, .10f)); text_mid(d, ts(Font::Medium, 22, pal::amber, 0), mid(b), "Mounted"); } else if (it && buy_button(c, b, "Buy", c.cost(*it), c.refuse(*it))) c.buy(*it);
 }
+// What the next level brings, in the same rows as on the bench in the auto shop.
+void about_tuning(Shop& c, Rect q, const ShopItem* it) {
+    UiDrawList& d = c.d; const WeaponSlot& gun = c.gun; const f32 x = q.x + 20, wd = q.w - 40; f32 y = q.y + 112; grad_v(d, {q.x + 1, q.y + 1, q.w - 2, 88}, rgba(0xF6CE46, .13f), rgba(0xF6CE46, .02f)); icon(d, "icon_tuneup", around({q.x + q.w * .5f, q.y + 46}, 68, 68), pal::amber, .5f); WeaponSlot up = gun, best = gun; if (it) up.tier++; best.tier = 3; WeaponSlot plain = gun; plain.tier = 0;
+    text_fit(d, ts(Font::Bold, 31), {x, y}, wd, it ? it->name : "Tune-Up III"); y += 24; y += text_block(d, ts(Font::Regular, 20, pal::soft), {x, y}, wd, it ? it->desc : "There is nothing left to improve on it.") + 24;
+    auto row = [&](std::string_view l, f32 a, f32 b, f32 most, const std::string& was, const std::string& then) { change_row(c, {x, y, wd, 48}, l, a / std::max(1.f, most), b / std::max(1.f, most), it ? was : "", then, pal::white, pal::soft, rgba(0xffffff, .10f), MINT); y += 62; };
+    const f32 one = std::max(.01f, weapon_damage(plain, 0)), now = weapon_damage(gun, 0) / one, then = weapon_damage(up, 0) / one; row("Damage a shot", now, then, weapon_damage(best, 0) / one, strf("%.0f%%", now * 100), strf("%.0f%%", then * 100)); if (const int a = weapon_reserve_max(gun), b = weapon_reserve_max(up); a > 0) row("Spare rounds", (f32)a, (f32)b, (f32)weapon_reserve_max(best), strf("%d", a), strf("%d", b));
+    const f32 gy = q.y + q.h - 72 - 30, a = text_mid(d, ts(Font::Regular, 19, pal::dim), {x, gy}, "For your"); text_fit(d, ts(Font::Medium, 19, pal::white), {x + a + 7, gy}, wd - a - 7, your_gun(gun));
+    const Rect b{x, q.y + q.h - 72, wd, 54}; if (!it) { ui_round(d, b, 4, rgba(0xF6CE46, .10f)); text_mid(d, ts(Font::Medium, 22, pal::amber, 0), mid(b), "Fully tuned"); } else if (buy_button(c, b, "Tune up", c.cost(*it), c.refuse(*it))) c.buy(*it);
+}
 // On the shelf for pistols a "Heavy pistol" is just "Heavy": the shelf says the rest. A name that would lose its meaning stays whole ("Machine pistol" stands with the submachine guns).
 std::string short_kind(WeaponId w) {
     static constexpr std::string_view TAIL[(int)GunGroup::COUNT][2] = {{" pistol"}, {" submachine gun"}, {" rifle"}, {" machine gun"}, {" shotgun"}, {" sniper rifle", " rifle"}, {}};
@@ -98,11 +107,16 @@ void gun_laptop(Shop& c) {
     // ---- your two guns, and the parts for the chosen one right below it like the inside of a folder
     const f32 cw = (LW - 14) * .5f, ch = 142; const bool goes = new_gun && two && p.weapons[0].id != (WeaponId)new_gun->arg && p.weapons[1].id != (WeaponId)new_gun->arg; for (int i = 0; i < 2; i++) gun_card(c, {gx + i * (cw + 14), top, cw, ch}, i, goes && st.slot == i);
     const Rect pan{gx, top + ch, LW, 92}; ui_rect(d, pan, LIT); { const f32 a = gx + st.slot * (cw + 14), b = a + cw, y0 = top, y1 = pan.y, y2 = pan.y + pan.h, l = gx, r = gx + LW; const vec2 q[9] = {{a, y0}, {b, y0}, {b, y1}, {r, y1}, {r, y2}, {l, y2}, {l, y1}, {a, y1}, {a, y0}}; for (int i = 0; i < 8; i++) if (length(q[i + 1] - q[i]) > 1) ui_line(d, q[i], q[i + 1], 2, pal::amber); }
-    const u16 fits = gun.id != WeaponId::None ? wdef(gun.id).allowed_attach : 0; const f32 pw = (LW - 32 - 6 * 8) / 7; f32 x = gx + 16; int shown = 0;
+    const u16 fits = gun.id != WeaponId::None ? wdef(gun.id).allowed_attach : 0; const bool tunes = gun.id != WeaponId::None && gun.id != WeaponId::BoxCutter; int cells = tunes; for (int i = 0; i < 7; i++) cells += (fits & ATTACHMENTS[i].bit) != 0;
+    const bool eight = cells > 7; const f32 pw = eight ? (LW - 32 - 7 * 8) / 8 : (LW - 32 - 6 * 8) / 7, ix = eight ? 18 : 22, nx = eight ? 35 : 42, nw = pw - nx - (eight ? 7 : 10); f32 x = gx + 16; int shown = 0; bool tune = false;
+    if (tunes) {       // souping it up comes first: nothing else makes a gun that much better. The bench in the auto shop is at the other end of the store
+        const ShopItem* it = c.find(ItemKind::TuneUp); const Rect r{x, pan.y + 13, pw, 66}; const int id = ID("tuneup"); auto h = g.item(id, r); shown++; x += pw + 8; if (c.rest(id, h.focus)) { st.pick = id; st.armed = 0; } if (st.pick == id) { tune = true; chosen = it; }
+        const bool can = it && c.refuse(*it).empty(); const Color ink = !it ? pal::amber : can ? pal::white : pal::soft; ui_round(d, r, 4, can ? mix(rgba(0xF6CE46, .10f), rgba(0xF6CE46, .20f), h.heat) : rgba(0xffffff, .05f + .08f * h.heat)); frame(d, r, 4, 1 + h.heat, can ? mix(rgba(0xF6CE46, .45f), pal::amber, h.heat) : mix(LINE, pal::amber, h.heat)); icon(d, "icon_tuneup", around({r.x + ix, r.y + 33}, 28, 28), can ? pal::amber : ink);
+        text_fit(d, ts(Font::Medium, 17.5f, ink), {r.x + nx, r.y + 22}, nw, it ? it->name : "Tune-Up III"); if (!it) text_mid(d, ts(Font::Medium, 17, pal::amber), {r.x + nx, r.y + 46}, "Done"); else text_mid(d, tn(Font::Bold, 20, can ? GO : NO), {r.x + nx, r.y + 46}, money_text(it->price)); if (h.clicked && it) c.buy(*it); else if (h.clicked) c.say("This gun is fully tuned", false); }
     for (int i = 0; i < 7; i++) if (const AttachDef& a = ATTACHMENTS[i]; fits & a.bit) {
         const bool on = gun.attach & a.bit; const ShopItem* it = c.find(ItemKind::Attachment, a.bit); const Rect r{x, pan.y + 13, pw, 66}; const int id = ID("part", i); auto h = g.item(id, r); shown++; x += pw + 8; if (c.rest(id, h.focus)) { st.pick = id; st.armed = 0; } if (st.pick == id) { part = a.bit; chosen = it; }
-        const bool can = it && c.refuse(*it).empty(); const Color ink = on ? pal::amber : can ? pal::white : pal::soft; ui_round(d, r, 4, rgba(0xffffff, .05f + .08f * h.heat)); frame(d, r, 4, 1 + h.heat, mix(LINE, pal::amber, h.heat)); icon(d, PART_ICON[i], around({r.x + 22, r.y + 33}, 28, 28), ink); text_fit(d, ts(Font::Medium, 17.5f, ink), {r.x + 42, r.y + 22}, r.w - 52, a.name);
-        if (on) text_mid(d, ts(Font::Medium, 17, pal::amber), {r.x + 42, r.y + 46}, "Mounted"); else if (it) text_mid(d, tn(Font::Bold, 20, can ? GO : NO), {r.x + 42, r.y + 46}, money_text(it->price)); if (h.clicked && it) c.buy(*it); else if (h.clicked) c.say("Already on your gun", false); }
+        const bool can = it && c.refuse(*it).empty(); const Color ink = on ? pal::amber : can ? pal::white : pal::soft; ui_round(d, r, 4, rgba(0xffffff, .05f + .08f * h.heat)); frame(d, r, 4, 1 + h.heat, mix(LINE, pal::amber, h.heat)); icon(d, PART_ICON[i], around({r.x + ix, r.y + 33}, 28, 28), ink); text_fit(d, ts(Font::Medium, 17.5f, ink), {r.x + nx, r.y + 22}, nw, eight && a.bit == ATT_EXTMAG ? "Ext. Mag" : a.name);
+        if (on) text_mid(d, ts(Font::Medium, 17, pal::amber), {r.x + nx, r.y + 46}, "Mounted"); else if (it) text_mid(d, tn(Font::Bold, 20, can ? GO : NO), {r.x + nx, r.y + 46}, money_text(it->price)); if (h.clicked && it) c.buy(*it); else if (h.clicked) c.say("Already on your gun", false); }
     if (!shown) text_mid(d, ts(Font::Medium, 21, pal::dim, 0), mid(pan), gun.id == WeaponId::None ? "Buy a gun first, then you see here what fits." : "Nothing can be mounted on this gun.");
 
     // ---- the list: one line for every kind
@@ -151,6 +165,7 @@ void gun_laptop(Shop& c) {
     // ---- what the highlighted thing is good for. With nothing highlighted: the chosen gun
     const Rect q{rx, ty + 110, rw, bottom - ty - 110}; ui_round(d, q, 5, rgba(0xffffff, .04f)); frame(d, q, 5, 1, LINE);
     if (new_gun && st.pick == ID("gun", new_gun->arg)) { WeaponSlot w{(WeaponId)new_gun->arg}; w.mag = (u16)weapon_mag_size(w); about_gun(c, q, w, new_gun); }
+    else if (tune) about_tuning(c, q, chosen);
     else if (part) { const int i = part_index(part); about_thing(c, q, ATTACHMENTS[i].name, PART_ICON[i], ATTACHMENTS[i].desc, chosen, part); }
     else if (chosen && chosen->kind == ItemKind::AmmoAll) about_thing(c, q, c.partly(*chosen) ? "Fill up some ammo" : "Fill up all ammo", "icon_ammo", c.partly(*chosen) ? "Not enough money for everything. You get as many rounds as it buys, the empty magazines first." : "Both guns, magazine and spare rounds. You only pay for what is missing.", chosen, 0);
     else if (chosen) about_thing(c, q, chosen->name, chosen->icon, chosen->desc, chosen, 0);

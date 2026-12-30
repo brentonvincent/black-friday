@@ -173,6 +173,7 @@ struct Runner {
     }
     bool c_wave(const Words& w) {                           // wave <n> [prep]
         f32 v = 0; if (w.size() < 2 || !number(w[1], v) || v < 1) return fail("wave needs a number from 1");
+        if (!s().priv) return fail("no match is running: leave the main menu with load first");
         if (s().wave.phase == Phase::Lobby) h.start();
         for (Enemy& e : s().enemies) e = Enemy{};
         WaveState& x = s().wave; x.phase = Phase::Prep; x.number = (int)v; x.elapsed = 0; x.over = false; x.alive = x.to_spawn = x.killed = x.total = 0; x.blackout = false; x.timer = w.size() > 2 && w[2] == "prep" ? PREP_S : .02f; frames(3); return true;
@@ -365,6 +366,7 @@ struct Runner {
     }
     bool c_kill(const Words& w) {                           // kill [me | all | <type>]: everyone hostile without an argument, "all" = also those who are still on their way, so the wave is won a second later
         if (w.size() > 1 && w[1] == "me") { bool g = *h.god; *h.god = false; me().spawn_protect = 0; sim_hurt_player(s(), id(), 1e5f, me().body.pos + vec3{0, 1, 1}, -1); frames(1); *h.god = g; return true; }
+        if (!s().priv) return fail("no match is running: leave the main menu with load first");
         const bool all = w.size() > 1 && w[1] == "all"; if (all) { SimPriv& v = pv(s()); v.queue.clear(); v.next = 0; v.ropes.clear(); v.saboteurs.clear(); s().wave.to_spawn = 0; }
         int t = w.size() > 1 && !all ? foe_named(w[1]) : -1; if (w.size() > 1 && !all && t < 0) return fail("unknown enemy '" + w[1] + "'");
         for (auto& e : s().enemies) if (is_kind(e, t)) for (int k = 0; k < 9 && e.hostile(); k++) sim_hurt_enemy(s(), e, 1e6f, HIT_BODY, e.pos + vec3{0, 1, 0}, {0, 0, -1}, *h.me, me().held().id, 0);       // more than once: no single bullet takes more than a quarter of a helicopter or a tank

@@ -88,7 +88,7 @@ static VkResult build_graphics(PipeJob& j) {
     VkPipelineDepthStencilStateCreateInfo ds{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
     VkPipelineColorBlendAttachmentState ba[8]{}; for (size_t i = 0; i < d.color.size(); i++) {
         ba[i].colorWriteMask = d.keep_alpha >> i & 1 ? 0x7 : 0xf; if (d.blend == Blend::Off || (i > 0 && !d.blend_all)) continue;
-        ba[i].blendEnable = VK_TRUE; ba[i].colorBlendOp = ba[i].alphaBlendOp = VK_BLEND_OP_ADD; ba[i].srcColorBlendFactor = d.blend == Blend::Alpha ? VK_BLEND_FACTOR_SRC_ALPHA : VK_BLEND_FACTOR_ONE; ba[i].srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+        ba[i].blendEnable = VK_TRUE; ba[i].colorBlendOp = ba[i].alphaBlendOp = d.blend == Blend::Max ? VK_BLEND_OP_MAX : VK_BLEND_OP_ADD; ba[i].srcColorBlendFactor = d.blend == Blend::Alpha ? VK_BLEND_FACTOR_SRC_ALPHA : VK_BLEND_FACTOR_ONE; ba[i].srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
         ba[i].dstColorBlendFactor = ba[i].dstAlphaBlendFactor = d.blend == Blend::Add ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     }
     VkPipelineColorBlendStateCreateInfo cb{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO}; cb.attachmentCount = (u32)d.color.size(); cb.pAttachments = ba;

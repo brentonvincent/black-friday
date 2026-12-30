@@ -1,5 +1,6 @@
 // Black Friday - what you hear. Turns game events into sounds, keeps everything running that hums, rains, rolls or flies, and picks the music.
 // Never changes the game. How loud a sound is on its own is decided in audio_src/ and stored in its file; here it is only which, where, when, and how far it carries.
+#include "client/heat_sight.h"
 #include "client/fx_blow.h"
 #include "client/fx_grate.h"
 #include "client/fx_sway.h"
@@ -24,7 +25,7 @@ namespace {
     X(ui_move) X(ui_ok) X(ui_back) X(ui_buy) X(ui_denied) X(ui_cash) X(ui_ping) X(ui_tick) X(ui_scan) X(ui_hit) X(ui_leg) X(ui_head) X(ui_headkill) X(ui_kill) X(pa_chime) X(flash_sale) X(wave_start) X(wave_clear) \
     X(gunheli_loop) X(gunheli_far_loop) X(gunheli_spin) X(gunheli_roar_loop) X(gunheli_stop) X(gunheli_dying_loop) X(gunheli_crash) X(hit_hull) X(hit_engine) X(imp_heavy) X(fire_loop) X(scanner_ping) \
     X(tank_engine_loop) X(tank_far_loop) X(tank_tracks_loop) X(tank_stop) X(tank_turret_loop) X(tank_lock) X(tank_cannon) X(tank_cannon_far) X(tank_shell_loop) X(explosion_tank) X(store_shake) X(hit_tank) X(tank_burn) X(tank_wreck) \
-    X(sentry_deploy) X(sentry_servo_loop) X(sentry_lock) X(sentry_fire) X(sentry_fire_far) X(sentry_empty) X(robo_lost) \
+    X(sentry_deploy) X(sentry_servo_loop) X(sentry_lock) X(sentry_fire) X(sentry_fire_far) X(sentry_empty) X(robo_lost) X(ray_beep) X(heat_on) X(heat_empty) X(heat_ready) \
     X(up_grate_light) X(up_grate_gear) X(up_grate_heavy) X(up_grate_jug) X(up_grate_dog) X(up_grate_robo) X(up_plate_light) X(up_plate_gear) X(up_plate_heavy) X(up_plate_jug) X(up_plate_dog) X(up_plate_robo) X(up_stair_light) X(up_stair_gear) X(up_stair_heavy) X(up_stair_jug) X(up_stair_dog) X(up_stair_robo) \
     X(up_rug_light) X(up_rug_gear) X(up_rug_heavy) X(up_rug_jug) X(up_rug_dog) X(up_rug_robo) X(up_ply_light) X(up_ply_gear) X(up_ply_heavy) X(up_ply_jug) X(up_ply_dog) X(up_ply_robo) X(up_tile_light) X(up_tile_gear) X(up_tile_heavy) X(up_tile_jug) X(up_tile_dog) X(up_tile_robo) X(over_grate) X(over_floor) X(over_big) X(grate_groan) X(grit) X(blood_drip) \
     X(rung) X(ladder_on) X(ladder_top) X(ladder_slide_loop) X(ladder_land) X(imp_grate) X(grate_ring) X(case_grate) X(case_big_grate) X(case_shell_grate) X(gun_grate) X(frag_grate) X(claymore_grate) X(body_grate) X(land_grate) \
@@ -93,7 +94,7 @@ struct State {
     f64 pa_free = 0;
     // the wave
     Phase phase = Phase::Lobby; int wave = 0; std::vector<f32> drops, plan; size_t drop = 0; f32 ahead = 0; Loop murmur; f32 murmur_away = 430, murmur_g = 0; vec3 murmur_from; bool murmuring = false; f32 dark = 0, hush = 0, hush_hold = 0, calm_wait = 0, boss_wait = 0, fight_wait = 0;
-    f32 heat = 0, tension = 0; bool boss = false; f32 rage = 0; struct { VoiceId v = 0; f32 g = 0, want = 0; } tune[TUNES];
+    f32 heat = 0, tension = 0; u32 beeps = 0; bool boss = false; f32 rage = 0; struct { VoiceId v = 0; f32 g = 0, want = 0; } tune[TUNES];
     u32 clicks = 0, moves = 0, backs = 0; bool counters = false;
 };
 State S;
@@ -903,8 +904,9 @@ void sound_event(const SimEvent& e, const Sim& s, const View& v) {
         if (e.c == (u32)Boom::TankShell) for (Shot& q : S.shell) if (q.left > 0 && dist(q.at + q.dir * q.left, e.pos) < 8.f) q.left = 0;
         blast(s, e); break;
     case Ev::TankShot: tank_shot(s, e); break;
-    case Ev::SentryEmpty: if (Foe* f = foe(e.a); f && !f->counts) { f->counts = true; at(s, s_sentry_empty, e.pos + vec3{0, .7f, 0}, {.gain = .95f, .near_m = 6, .far_m = 60, .prio = 228}); } break;
+    case Ev::SentryEmpty: at(s, s_sentry_lock, e.pos + vec3{0, .7f, 0}, {.gain = 1.2f, .near_m = 5, .far_m = 50, .pitch = .62f, .prio = 200}); break;      // two tired notes: nothing left to shoot
     case Ev::Kill: {
+        if ((WeaponId)std::min<u32>(e.c >> 16 & 0xff, (u32)WeaponId::COUNT - 1) == WeaponId::RayGun) { if (by_my_hand(s, e, v.me)) here(s, s_ray_beep, {.gain = 1.f, .pitch = 1.f + .03f * (f32)(S.beeps++ % 3), .reverb = .15f, .prio = 210}); else at(s, s_ray_beep, e.pos, {.near_m = 6, .far_m = 45}); }      // the sound that every shopper knows: sold
         const EnemyType t = (EnemyType)std::min<u32>(e.c & 0xff, (u32)EnemyType::COUNT - 1); const Enemy* q = foe_by_id(s, e.b); const f32 drop = q ? q->rope_y : 0.f; const bool fell = S.deep && !(e.c >> 16) && e.dir.y < -.9f && nothing_below(s, q ? q->pos : e.pos), robot = t == EnemyType::RoboDog, drone = t == EnemyType::Drone; S.heat += .05f;
         if (by_my_hand(s, e, v.me)) { const bool head = ((e.c >> 8) & 0xff) == HIT_HEAD; if (head) std::erase_if(S.later, [](const auto& q) { return q.id == ids[s_ui_head]; }); panel_sound(head ? s_ui_headkill : s_ui_kill, over_my_gun(s), head ? .016f : .045f); }      // the kill has the bell of the hit in it
         if (is_vehicle(t) || t == EnemyType::Sentry || fell) break;                        // their end is an explosion; who fell out of the map makes no sound any more
@@ -1035,6 +1037,7 @@ void sound_update(const Sim& s, const View& v, f32 dt) {
     dt = clampf(dt, 0.f, .1f); S.now += dt; S.turn++; S.me = std::clamp(v.me, 0, SIM_PLAYERS - 1); S.third = v.third_person; if (dt > 0 && S.ear_known) S.ear_vel = lerp(S.ear_vel, (v.eye - S.ear) / dt, .3f); S.ear = v.eye; S.rot = v.rot; S.ear_known = true;
     audio_listener(v.eye, v.rot, S.ear_vel); if (s.map && (S.map != s.map || S.map_hash != s.map->hash)) read_map(s);
     if (S.menu || s.tick != S.tick) S.still = 0; else S.still += dt; S.tick = s.tick; S.quiet = damp(S.quiet, S.still > .25f ? 0.f : 1.f, 5.f, dt); if (S.quiet < .004f) S.quiet = 0;                  // the game is paused: the world holds its breath
+    { static HeatSight was; const HeatSight& h = heat_sight(); if (h.started > was.started) panel_sound(s_heat_on); if (h.ended > was.ended) panel_sound(s_heat_empty); if (h.full > was.full) panel_sound(s_heat_ready); was = h; }      // the holographic sight
     S.world = damp(S.world, S.menu ? MENU_WORLD : s.wave.phase == Phase::Defeat ? .22f : 1.f, 1.6f, dt);
     if (S.quiet > .5f) for (size_t i = 0; i < S.later.size();) { Later& l = S.later[i]; if ((l.wait -= dt) > 0) { i++; continue; } const Later go = l; S.later[i] = S.later.back(); S.later.pop_back(); start(s, go.id, go.p, go.cover ? -1.f : go.p.occlusion, 0); }
     const UiEnv& ui = ui_env(); if (S.counters) { if (ui.backs != S.backs) panel_sound(s_ui_back); else if (ui.clicks != S.clicks) panel_sound(s_ui_ok); else if (ui.moves != S.moves && !crowd(s_ui_move, 2, .12f)) panel_sound(s_ui_move); } S.clicks = ui.clicks; S.moves = ui.moves; S.backs = ui.backs; S.counters = true;

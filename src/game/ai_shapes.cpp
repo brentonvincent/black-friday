@@ -4,8 +4,8 @@ namespace bf {
 using namespace ai;
 
 f32 shape_reach(EnemyType t) { return t == E::AttackHeli ? 8.2f : t == E::Tank ? 4.6f : edef(t).height * .5f + .88f; }
-// How far down somebody is whose leg gave way: 0 stands, 1 is on his hands and knees. The drawn body keeps the same times.
-static f32 fallen(const Enemy& e) { return e.state != EState::Fallen ? 0.f : smooth01(sat(e.state_t / FALL_DOWN_S)) * (1.f - smooth01(sat((e.state_t - FALL_UP_AT_S) / (FALL_S - FALL_UP_AT_S)))); }
+// How far down somebody is whose leg gave way: 0 stands, 1 is on hands and knees. The drawn body keeps the same times.
+static f32 fallen(const Enemy& e) { return e.state == EState::Fallen ? smooth01(sat(e.state_t / FALL_DOWN_S)) : 0.f; }
 
 // ---- what the picture shows ----
 // No formula knows where the legs of a running man are at this moment. So whoever draws the enemies hands in capsules along the bones he has just drawn, and what somebody sees is what he hits. They stay with him when he moves on before the next picture.
@@ -49,7 +49,13 @@ static int body_by_rule(const Enemy& e, HitShape* out) {
         return n;
     }
     const f32 h = d.height * (e.flags & EF_CROUCH ? .70f : 1.f), k = d.radius / .34f; const bool up = e.state == EState::Aim || e.state == EState::Fire, rope = e.state == EState::Rappel;
-    if (const f32 low = fallen(e); low > .02f) {            // from standing to hands and knees and back
+    if (lame(e) && e.state != EState::Fallen) {             // on the floor for good: the places of his bones in the clip DOWNED_IDLE, chest and head up, the pistol in his right hand
+        out[n++] = {at(.115f, .62f, .155f), at(.115f, .65f, .195f), .125f * std::min(1.2f, k), HIT_HEAD}; out[n++] = {at(.02f, .19f, -.34f), at(.09f, .39f, 0), .19f * k, HIT_BODY};
+        out[n++] = {at(-.12f, .11f, -1.14f), at(-.07f, .12f, -.44f), .09f * k, HIT_LEG}; out[n++] = {at(.28f, .11f, -1.10f), at(.18f, .12f, -.46f), .10f * k, HIT_LEG};
+        out[n++] = {at(.22f, .44f, .04f), at(.14f, .44f, .50f), .06f * k, HIT_LIMB}; out[n++] = {at(-.04f, .42f, .04f), at(-.15f, .06f, .36f), .06f * k, HIT_LIMB};
+        return n;
+    }
+    if (const f32 low = fallen(e); low > .02f) {            // from standing to hands and knees
         auto mix = [&](f32 r0, f32 u0, f32 f0, f32 r1, f32 u1, f32 f1) { return at(lerpf(r0, r1, low), lerpf(u0, u1, low), lerpf(f0, f1, low)); };
         out[n++] = {mix(0, h - .15f, .03f, 0, .62f, .50f), mix(0, h - .11f, .03f, 0, .64f, .54f), .125f * std::min(1.2f, k), HIT_HEAD}; out[n++] = {mix(0, h * .56f, 0, 0, .46f, -.18f), mix(0, h * .78f, 0, 0, .56f, .28f), .20f * k, HIT_BODY};
         for (const f32 x : {-.10f * k, .10f * k}) out[n++] = {mix(x, .08f, 0, x, .09f, -.62f), mix(x, h * .46f, 0, x, .34f, -.18f), .09f * k, HIT_LEG};

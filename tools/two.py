@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The inside of tools/two.sh: plays one scene with two to four copies of the game on this PC."""
-import argparse, ctypes, filecmp, glob, hashlib, math, os, re, shlex, shutil, signal, struct, subprocess, sys, time, traceback
+import argparse, ctypes, filecmp, glob, hashlib, json, math, os, re, shlex, shutil, signal, struct, subprocess, sys, time, traceback
 from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); STAND = os.path.join(ROOT, "tests/net/standins.py"); SCENES = os.path.join(ROOT, "tests/scripts/two"); FONT = os.path.join(ROOT, "docs/hud_styles/kit/bf_bold.ttf")
 SAID_SO = 3                                                 # exit code of the inner side after it has printed its FAIL line
@@ -247,7 +247,7 @@ def sheets(scene, out):
     with ThreadPoolExecutor(4) as ex: return [j[-1] for j, r in zip(jobs, ex.map(lambda j: subprocess.run(j, capture_output=True).returncode, jobs)) if r == 0]
 def pictures_of(a, scene): return os.path.abspath(a.out or os.path.join(ROOT, "shots/two", scene.name))
 
-def own_data(a, tmp):
+def own_data(a, tmp, words):
     """Somebody may write a new map while the scene runs, and copies with different maps refuse each other. So the whole scene keeps the map of its beginning, everything else is only linked."""
     near = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(a.game)), "..", "..", "data")); data, mine = near if os.path.isdir(near + "/map") else os.path.join(ROOT, "data"), tmp + "/data"      # what belongs to this program: build/next/build/check plays with build/next/data
     if os.path.exists(os.path.join(os.path.dirname(a.game), "blackfriday.pak")) or not os.path.isdir(data + "/map"): return []                # a finished game brings its own files
@@ -260,6 +260,10 @@ def own_data(a, tmp):
         except OSError: pass                                # shutil.Error is one, too: a file that was in the list is gone or has got its real name
         shutil.rmtree(mine + "/map", ignore_errors=True); time.sleep(.5)
     else: raise RuntimeError("somebody has been writing data/map for the last 30 seconds")
+    for card in glob.glob(mine + "/map/*_card.json"):       # a map that is not ready does not go into the package, so nobody has it here either; only a scene that names it does
+        name = os.path.basename(card)[:-len("_card.json")]
+        if not json.load(open(card)).get("ready", False) and not re.search(r"\b%s\b" % re.escape(name), words):
+            for f in glob.glob("%s/map/%s[_.]*" % (mine, name)): os.remove(f)
     for n in os.listdir(data):
         if n != "map": os.symlink(os.path.join(data, n), os.path.join(mine, n))
     return ["--data", mine]
@@ -273,7 +277,7 @@ def play(a, scene):                                         # the inner side: we
     if scene.pictures: os.makedirs(out, exist_ok=True)
     if a.leftovers:
         for word in re.findall(r"^\s*(?:[A-Z]\w*:\s+)?(?:meet|shot)\s+(\S+)", scene.text, re.M): open("%s/meet/%s.9.tmp" % (tmp, word), "w").close()
-    net = Network(a, a.copies); net.data = own_data(a, tmp) if set(scene.players) - a.folders else []; copies = [Copy(i, n, scene.script(n, out), a, net, tmp, scene.name) for i, n in enumerate(scene.players)]; t0 = time.time(); late = False
+    net = Network(a, a.copies); net.data = own_data(a, tmp, scene.text) if set(scene.players) - a.folders else []; copies = [Copy(i, n, scene.script(n, out), a, net, tmp, scene.name) for i, n in enumerate(scene.players)]; t0 = time.time(); late = False
     while not all(c.done for c in copies):
         for c in copies:
             c.step(); f = "%s/meet/cut.%d" % (tmp, c.i + 1)

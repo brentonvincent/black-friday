@@ -232,7 +232,7 @@ void tank_init(Sim& s) {
     for (const auto& [far, p] : rim) { if (l.gates.size() >= 3 || (!l.gates.empty() && far > rim[0].first + 30.f)) break; bool near = false; for (const vec3 q : l.gates) near |= dist_xz(p, q) < 15.f; if (!near) l.gates.push_back(p); }
 }
 static void tank_ready(Sim& s, Enemy& e, f32 share) {
-    SimPriv& v = pv(s); const EnemyDef& d = edef(e.type); const int players = std::max(1, player_count(s)); e.hp = e.hp_max = std::round(d.hp * share * (1.f + .5f * (f32)(players - 1)) * (1.f + .06f * (f32)std::max(0, s.wave.number - 15))); e.armor = 0; e.aim_pitch = 0; e.state = EState::Move; e.state_t = 0; e.flags |= EF_SEEN;
+    SimPriv& v = pv(s); const EnemyDef& d = edef(e.type); const int players = std::max(1, player_count(s)); e.hp = e.hp_max = std::round(d.hp * share * (1.f + .5f * (f32)(players - 1)) * (1.f + .04f * (f32)std::clamp(s.wave.number - 15, 0, 20))); e.armor = 0; e.aim_pitch = 0; e.state = EState::Move; e.state_t = 0; e.flags |= EF_SEEN;
     const int i = enemy_index(s, e); v.eh[i] = EnemyHost{}; v.eh[i].last_pos = e.pos; MachineHost& m = v.mh[i] = MachineHost{}; m.known = v.home; m.rest = 1.f; m.reload = 2.f;
 }
 Enemy* tank_enter(Sim& s, f32 share) {

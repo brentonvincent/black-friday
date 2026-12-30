@@ -1,4 +1,4 @@
-// Black Friday - two copies of the game that are not the same version, and how the older one becomes the newer one: from the host of a private room, inside the game, after one question.
+// Black Friday - two copies of the game that are not the same version, and how the older one becomes the newer one: from the host of a room, inside the game, after one question.
 //   net/haul.h, net/visit.h   the bytes on their way, beside a running match
 //   net/sign.h                which versions are really ours
 //   session/install.h         the folder of the game: what is taken, and how it gets into its place
@@ -20,6 +20,7 @@ UpdateText update_text(const UpdateView& v);
 void update_start(const std::string& version);              // once, at the start: which copy is this, what has the last update left behind
 bool update_gives(), update_takes();                        // could this copy be handed on; could it become a newer one
 bool update_can(const NetOther& o);                         // is there something to ask the player?
+inline constexpr const char* HOME_PAGE = "github.com/brentonvincent/black-friday";      // where everybody can get the newest version
 void update_look(const NetConfig& c, const NetOther& o);    // the page opens: ask the host
 void update_yes();                                          // the click on "Get it", or on "Try again"
 void update_no();                                           // "Not now", "Cancel", "Close"

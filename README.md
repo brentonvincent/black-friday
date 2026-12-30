@@ -23,23 +23,23 @@ This puts the game into `~/Games/BlackFriday` and adds it to your app launcher. 
 
 ## What is in it
 
-- **Two maps.** Value Center is a superstore with a parking lot, a stockroom and walkways under the roof. Cloud Storage is a cargo base 600 meters above an island, so mind the edges.
-- **Waves you can learn.** Every wave brings the same enemies each time, from looters with pistols to riot shields, robot dogs, helicopters and a tank.
-- **29 guns**, from a revolver to a minigun, a rocket launcher and a dart blaster, with sights and upgrades
+- **A whole superstore.** Value Center has a sales floor, a stockroom, an auto shop, a parking lot and walkways under the roof.
+- **Waves you can learn.** Every wave brings the same enemies each time, from looters with pistols to riot shields, robot dogs, helicopters and a tank. Start at wave 1, or later if you have been farther before.
+- **30 guns**, from a revolver to a minigun, a rocket launcher and a laser gun made from a checkout scanner, with sights and tune-ups
 - **Help you can buy:** sentry guns, drones, robot dogs, claymores, an airstrike
 - **Blackouts.** Parts of the building go dark until somebody finds the breaker.
 - **Mouse and keyboard or a controller.** Every key and button can be changed.
 
 | | |
 |---|---|
-| ![A fight at the checkouts](pictures/store.jpg) | ![Cloud Storage at sunset](pictures/cloud_storage.jpg) |
-| ![A blackout in the store](pictures/blackout.jpg) | ![Night on the landing deck](pictures/landing_deck.jpg) |
+| ![A fight at the checkouts](pictures/store.jpg) | ![The laser gun at the checkouts](pictures/laser_gun.jpg) |
+| ![A blackout in the store](pictures/blackout.jpg) | ![The holo sight sees warm bodies behind a shelf](pictures/heat_view.jpg) |
 
 ## Play together
 
-One of you picks **Host Co-op**, a map and a name for the room. The others pick **Join Co-op** and type in the room's name and password, in the same home or over the internet. A room can also be public: then anyone who has the game can join it.
+One of you picks **Host Co-op** and a name for the room. The others pick **Join Co-op** and type in the room's name and password, in the same home or over the internet. A room can also be public: then anyone who has the game can join it.
 
-Everybody in a room needs the same version. If the host of a private room has a newer one, the game offers it to you and gets it straight from the host's computer.
+Everybody in a room needs the same version. If the host has a newer one, the game offers it to you and gets it straight from the host's computer. In a public room that works from version 2.1 on.
 
 ## What the game sends
 

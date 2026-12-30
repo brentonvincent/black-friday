@@ -5,6 +5,7 @@
 //   4. parts and things in the hands, then the hands themselves, then the arms (viewmodel_rig.cpp).
 // When one move ends and another begins, the difference to the picture before melts away, so nothing ever jumps, whatever the player does.
 #include "client/viewmodel_internal.h"
+#include "client/heat_sight.h"
 #include "game/rules.h"
 #include "ui/ui.h"
 #include <optional>
@@ -221,7 +222,8 @@ vec3 viewmodel_bend(const Player& p, f32 dt) {
     static f32 lean = 0; if (down) lean = p.act == Act::PlaceSentry && g.ground.any ? clampf(length(flat(g.ground.pos(1) - p.body.pos)) - 1.1f, 0.f, .28f) : 0.f;          // a sentry gun that has to stand farther away than he can reach: he leans toward it. The rules have made sure that the way there is free
     const f32 k = std::fabs(bend.x) < .0005f && !down ? 0.f : bend.x; return vec3{0, -.27f * p.eye, -.13f - lean} * k;
 }
-void viewmodel_reset() { const u32 dice = g.dice; g = State{}; g.dice = dice; seen = Probe{}; }
+static HeatSight warm; const HeatSight& heat_sight() { return warm; }
+void viewmodel_reset() { warm = {}; const u32 dice = g.dice; g = State{}; g.dice = dice; seen = Probe{}; }
 bool viewmodel_muzzle(vec3& pos, vec3& dir) { pos = g.muzzle; dir = g.muzzle_dir; return g.muzzle_ok; }
 
 void viewmodel_event(const SimEvent& e, const Sim& s, int me) {
@@ -372,6 +374,7 @@ void viewmodel_draw(const Sim& s, const View& v, Scene& out) {
     g.view = mat_trs(v.eye, v.rot); if (!g.has_last) { g.last_world = g.view; g.has_last = true; } out.frame.cam.viewmodel_fov_y = fov; const mat4 x = g.view * mat(gun); ui_env().gun_at = x; ui_env().gun_fov = fov; ui_env().gun_id = w.id;
     const bool sky = s.rain > .05f && world_under_sky(s, v.eye); g.wet = fresh ? (sky ? .7f * s.rain : 0.f) : sky ? std::min(1.f, g.wet + dt * .16f * s.rain) : std::max(0.f, g.wet - dt * .012f); constexpr u32 FLAGS = DRAW_VIEWMODEL | DRAW_NO_SHADOW;
     const f32 look_in = scope ? sat((aim - .90f) / .10f) : 0.f;
+    warm.step(optic == "att_holo" && aim > .60f && !down, dt); if (warm.shown > 0) { out.frame.post.heat = warm.shown; heat_mark(s, v, out); } out.frame.post.heat_left = warm.left;
     if (look_in > 0) {                                      // eye at the scope: the renderer shows its round picture, which follows the gun a little
         PostParams& q = out.frame.post; q.scope = look_in; q.scope_power = own_scope ? gun_scope(w.id) : 4.f; const vec3 lens = gun.p + rotate(gun.r, eye_at + LENS); const f32 half = std::tan(fov * .5f) * std::max(.03f, -lens.z); q.scope_at = {clampf(lens.x / half, -.22f, .22f), clampf(lens.y / half, -.22f, .22f)};
     }

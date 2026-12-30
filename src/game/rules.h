@@ -7,8 +7,8 @@ namespace bf {
 // ---- movement numbers (docs/DESIGN.md, "Player") ----
 constexpr f32 SPEED_WALK = 4.2f, SPEED_SPRINT = 6.6f, SPEED_CROUCH = 2.1f, SPEED_ADS = 2.6f, SPEED_CRAWL = .85f, SPEED_SLIDE = 8.4f;
 constexpr f32 ACCEL_GROUND = 60.f, DECEL_GROUND = 46.f, ACCEL_AIR = 12.f, GRAVITY = 18.f, JUMP_V = 6.1482f /* apex 1.05 m */, JUMP_V_DRINK = 8.9f /* apex 2.2 m: onto the shelves */, SLIDE_S = .75f, MANTLE_MAX = 1.3f;
-constexpr f32 LEAN_HEAD = .17f, BACK_IN_S = 3.f, DOG_HP = 400.f, DOG_ARMOR = 60.f, DRONE_HP = 120.f, DRONE_EYE_M = 30.f, DRONE_HURT = .75f /* share of an enemy's bullet that counts: small, always moving */ /* the ball round his eyes that has to fit beside the wall */, EYE_STAND = 1.66f, EYE_CROUCH = 1.05f, EYE_SLIDE = .82f, EYE_DOWNED = .55f, H_STAND = 1.8f, H_CROUCH = 1.15f, H_SLIDE = 1.0f, H_DOWNED = .8f;   // crouched fits where find_mantle() says there is room; in front of something lower he ducks to H_SLIDE
-constexpr f32 REGEN_WAIT_S = 5.f, REGEN_PER_S = 14.f, SELF_UP_S = 5.f, ALONE_UP_S = 8.f, DRINK_SPEED = 1.25f, DRINK_HANDS = 1.3f;
+constexpr f32 LEAN_HEAD = .17f, BACK_IN_S = 3.f, DOG_HP = 700.f, DOG_ARMOR = 150.f, DOG_HITS = 1.2f /* share of its gun's damage at normal strength */, DRONE_HP = 180.f, DRONE_EYE_M = 30.f, DRONE_HURT = .75f /* share of an enemy's bullet that counts: small, always moving */ /* the ball round his eyes that has to fit beside the wall */, EYE_STAND = 1.66f, EYE_CROUCH = 1.05f, EYE_SLIDE = .82f, EYE_DOWNED = .55f, H_STAND = 1.8f, H_CROUCH = 1.15f, H_SLIDE = 1.0f, H_DOWNED = .8f;   // crouched fits where find_mantle() says there is room; in front of something lower he ducks to H_SLIDE
+constexpr f32 REGEN_WAIT_S = 5.f, REGEN_PER_S = 14.f, SELF_UP_S = 5.f, ALONE_UP_S = 8.f, LAST_BREATH_S = .25f, LAST_BREATH_FAR_S = .6f, DRINK_SPEED = 1.25f, DRINK_HANDS = 1.3f;
 // Reaches. The host allows a little more than the player's own machine asks for, because a client's position arrives late.
 constexpr f32 TAKE_GUN_S = .4f;                              // F is held this long to pick up a gun, so that nobody swaps his by accident
 constexpr f32 REACH_USE = 2.3f, REACH_CART = 1.9f, REACH_REVIVE = 2.1f, REACH_ITEM = 2.2f, REACH_SLACK = 1.2f, MELEE_REACH = 2.5f;
@@ -43,7 +43,7 @@ struct PlayerLocal {
 struct PlayerHost {
     int use_target = -1; u16 use_id = 0; f32 use_t = 0;                                               // the hold action in progress; use_id: which thing lies in that slot
     int revive_by = -1; f32 revive_seen = 9; f32 claw_t = 0; WeaponSlot claw; int claw_slot = -1;      // claw: the prize is on its way down the chute, into that hand
-    u16 shots_heard = 0; f32 step_noise = 0, damage_room = 0, last_throw = 9, last_place = 9, last_bolt = 9, dead_t = 0, down_t = 0, alone_t = 0; f64 last_ping = -9;              // alone_t: so long there has been nobody he could shoot (sim_nobody_to_shoot)
+    u16 shots_heard = 0; f32 step_noise = 0, damage_room = 0, last_throw = 9, last_place = 9, last_bolt = 9, dead_t = 0, down_t = 0, alone_t = 0, mend_t = 0, over_t = 0; f64 last_ping = -9;              // alone_t: so long there has been nobody he could shoot (sim_nobody_to_shoot). mend_t: so long he has been using his own medicine without a break. over_t: so long his clock has stood at nothing
 };
 struct EnemyHost {
     f32 hurt_by[SIM_PLAYERS] = {}; vec3 last_pos; f32 still_t = 0, seen_t = 0, corpse_t = 0, knocked_t = 0; f32 age = 0 /* of a helper: seconds of fighting since it came */; WeaponSlot gun; int spawn = -1; i8 shot_by = -1 /* he wore a bomb: who is paid for what his charge takes along */; f32 fall_v = 0; f64 cart_hit = -9, braced = -9;                   // braced: until then a blow against his shield does not move him
@@ -97,7 +97,8 @@ inline u32 mix_hash(u32 a, u32 b) { u32 h = a * 0x9E3779B1u ^ (b + 0x7F4A7C15u) 
 inline f32 hash01(u32 h) { h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16; return (h >> 8) * (1.f / 16777216.f); }
 inline int enemy_index(const Sim& s, const Enemy& e) { return (int)(&e - s.enemies); }
 Enemy* enemy_by_id(Sim& s, u16 id); const Enemy* enemy_by_id(const Sim& s, u16 id);
-inline vec3 enemy_center(const Enemy& e) { return e.pos + vec3{0, e.rope_y + edef(e.type).height * .55f, 0}; }
+inline bool lame(const Enemy& e) { return (e.flags & EF_LAME) && !is_machine(e.type); }      // a leg is gone: he lies on the floor for good and shoots from there
+inline vec3 enemy_center(const Enemy& e) { return e.pos + vec3{0, e.rope_y + edef(e.type).height * (lame(e) ? .18f : .55f), 0}; }
 
 // player.cpp
 void player_sync_life(Player& p);                                                           // stance follows health and bleed, which the host owns
@@ -136,7 +137,7 @@ bool shop_buy(Sim& s, int pid, const Request& r); void shop_tick(Sim& s, f32 dt)
 void ladders_init(Sim& s); void doors_init(Sim& s); void outside_init(Sim& s); void doors_to_world(Sim& s); void doors_swing(Sim& s, f32 dt); void doors_tick(Sim& s, f32 dt); void doors_wave(Sim& s); bool outdoors(const Sim& s, vec3 p); int choose_door(Sim& s, const SpawnPoint& q, EnemyType t);
 bool door_reach(const Sim& s, int pid, int door, f32 slack); bool door_request(Sim& s, int pid, int door); int door_pushed(const Sim& s, const Player& p, vec3 wish, bool cart); bool is_car(const Sim& s, i32 box); bool car_alarm(Sim& s, vec3 at, f32 reach, int pid); void break_pane(Sim& s, int pid, i32 box, vec3 pos, vec3 normal);
 // objects.cpp
-void objects_init(Sim& s); void objects_prep(Sim& s); void carts_to_world(Sim& s); void objects_tick(Sim& s, f32 dt); void carts_tick(Sim& s, f32 dt); void pickups_tick(Sim& s, f32 dt); void drop_loot(Sim& s, const Enemy& e, int pid); bool take_pickup(Sim& s, int pid, int index, bool by_hand);
+void objects_init(Sim& s); void objects_prep(Sim& s); void carts_to_world(Sim& s); void objects_tick(Sim& s, f32 dt); void carts_tick(Sim& s, f32 dt); void pickups_tick(Sim& s, f32 dt); void drop_loot(Sim& s, const Enemy& e, int pid); void drop_carried(Sim& s, const Enemy& e); bool take_pickup(Sim& s, int pid, int index, bool by_hand);
 f32 blast_damage(const Sim& s, Boom k); bool req_frag(Sim& s, int pid, const Request& r); bool req_smoke(Sim& s, int pid, const Request& r); vec3 smoke_vel(const Player& p, vec3 dir); bool req_claymore(Sim& s, int pid, const Request& r); bool req_bolt(Sim& s, int pid, const Request& r); bool req_cart(Sim& s, int pid, const Request& r); void cart_release(Sim& s, int pid);
 void bolt_claimed(Sim& s, int pid, const Enemy& e, vec3 pos);                               // the shooter's machine says its bolt hit this one: make ours stick there
 // tank.cpp
@@ -152,7 +153,7 @@ constexpr int BODY_SHAPES = 20; int enemy_body(const Enemy& e, HitShape (&out)[B
 int enemy_body(const Enemy& e, HitShape (&out)[BODY_SHAPES], vec3 o, vec3 d, f32 len, f32 grow);     // the same for one line: none when it passes him by altogether
 void enemy_shown(const Enemy& e, std::span<const HitShape> body); void enemies_unshown();     // the picture tells where it has just drawn him. Until the next picture the bullets of this machine meet exactly that body
 // sentry.cpp
-int helpers_there(const Sim& s); bool sentry_spot(const Sim& s, const Player& p, vec3& pos); bool req_sentry(Sim& s, int pid, const Request& r); void sentry_tick(Sim& s, Enemy& e, f32 dt); void dive_ends(Sim& s, Enemy& e); bool bomber_upkeep(Sim& s, Enemy& e, f32 dt); bool sentry_upkeep(Sim& s, Enemy& e, f32 dt);
+int helpers_there(const Sim& s); bool sentry_spot(const Sim& s, const Player& p, vec3& pos); bool req_sentry(Sim& s, int pid, const Request& r); void sentry_tick(Sim& s, Enemy& e, f32 dt); Deny sentry_use(const Sim& s, int pid, const Enemy& e); void sentry_used(Sim& s, int pid, Enemy& e); void sentry_ready(Enemy& e); void helpers_mend(Sim& s); void dive_ends(Sim& s, Enemy& e); bool bomber_upkeep(Sim& s, Enemy& e, f32 dt); bool sentry_upkeep(Sim& s, Enemy& e, f32 dt);
 // callins.cpp
 bool callin_start(Sim& s, int pid, const Request& r); void callins_tick(Sim& s, f32 dt);
 } // namespace bf

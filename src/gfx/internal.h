@@ -66,7 +66,7 @@ struct Part {
     void (*frame)(FrameCtx&) = nullptr;                     // the scene of this frame is known, nothing is recorded yet: fill your numbers in *f.g
     void (*pass)(FrameCtx&, Stage) = nullptr;               // record your commands
 };
-extern const Part part_rt, part_bounce, part_outline, part_decals, part_air, part_rain, part_sprites, part_post, part_lens, part_sun;
+extern const Part part_rt, part_bounce, part_outline, part_heat, part_decals, part_air, part_rain, part_sprites, part_post, part_lens, part_sun;
 void parts_size(bool create); void parts_map(bool loaded); void parts_run(FrameCtx& f, Stage s);
 
 struct Renderer {

@@ -16,10 +16,11 @@ static const Habit HABITS[(int)E::COUNT] = { /* Looter */      {3.0f,  7.0f,  13
                                              /* Juggernaut */  {2.5f,  6.0f,  18.f,  7.0f,  .70f,  1.4f,  false, false},
                                              /* AttackHeli */  {}, /* Tank */ {}, /* Sentry */ {}};
 static const Habit PUMP_RUSH{2.0f, 4.5f, 12.f, 4.4f, .45f, 5.0f, false, false}, PUMP_CREW{2.0f, 5.0f, 13.f, 4.4f, .45f, 5.5f, true, true};      // with a shotgun everybody comes closer
+static f32 pump_at(f32 d) { return d < 6.f ? lerpf(2.f, 1.f, sat((d - 3.f) / 3.f)) : lerpf(1.f, .08f, sat((d - 6.f) / 14.f)); }      // theirs do not reach as far as ours
 static bool pumps(const Enemy& e) { return wdef(e.gun).cls == WeaponClass::Shotgun; }                 // some of the pellets nearly always arrive up close, but never all of them
 static f32 pace(WeaponId g) { return clampf(wdef(g).rpm * .85f, 60.f, 800.f); }                            // rounds a minute in an enemy's hands
-static f32 heft(const Enemy& e) { return clampf(pace(edef(e.type).gun) / pace(e.gun), 1.f, 1.6f); }        // whoever carries something slower than the usual gun of his kind hits harder with it: a heavy machine gun must not make him harmless
-const Habit& habit(const Enemy& e) { return !pumps(e) ? HABITS[(int)e.type] : HABITS[(int)e.type].cover ? PUMP_CREW : PUMP_RUSH; }
+static f32 heft(const Enemy& e) { return lame(e) ? 1.f : clampf(pace(edef(e.type).gun) / pace(e.gun), 1.f, 1.6f); }        // whoever carries something slower than the usual gun of his kind hits harder with it: a heavy machine gun must not make him harmless
+const Habit& habit(const Enemy& e) { return lame(e) ? HABITS[(int)E::Looter] : !pumps(e) ? HABITS[(int)e.type] : HABITS[(int)e.type].cover ? PUMP_CREW : PUMP_RUSH; }
 
 void aim_at(Turn& t, Enemy& e, vec3 at, f32 swing) {
     const vec3 d = at - (from_hip(e.type) ? gun_of(e) : eye_of(e)); const f32 k = 1.f - std::exp(-16.f * t.dt), most = swing * t.dt;
@@ -28,7 +29,7 @@ void aim_at(Turn& t, Enemy& e, vec3 at, f32 swing) {
 void drop_aim(Enemy& e, Mind& m) { m.raise = 0; m.burst = 0; flag(e, EF_LASER, false); }
 bool in_line(const Sim& s, const Enemy& e, vec3 at) {
     const vec3 to = flat(at - e.pos); const f32 far = length(to); if (far < .5f) return false;
-    const vec3 n = to / far; for (const Enemy& q : s.enemies) { if (&q == &e || !q.alive() || q.team != e.team || q.type == E::Drone || q.rope_y > .5f) continue; const vec3 a = flat(q.pos - e.pos); const f32 f = dot(a, n); if (f < .3f || f > far - .3f) continue; if (length2(a - n * f) < .16f && (q.type != E::Dog || f < 4.f)) return true; }
+    const vec3 n = to / far; for (const Enemy& q : s.enemies) { if (&q == &e || !q.alive() || q.team != e.team || q.type == E::Drone || q.rope_y > .5f || (lame(q) && !lame(e)) /* over somebody on the floor they shoot */) continue; const vec3 a = flat(q.pos - e.pos); const f32 f = dot(a, n); if (f < .3f || f > far - .3f) continue; if (length2(a - n * f) < .16f && (q.type != E::Dog || f < 4.f)) return true; }
     return false;
 }
 
@@ -54,14 +55,14 @@ static bool my_turn(Turn& t, Mind& m, int pid) {
 
 // One round. Whether it hits is a matter of chance, distance, movement and light; a miss still flies past close by and leaves its mark on a wall.
 static void shoot(Turn& t, Enemy& e, Mind& m, vec3 at, bool blind) {
-    Sim& s = t.s; const EnemyDef& d = edef(e.type); const Habit& h = habit(e); const vec3 from = gun_of(e) + forward_of(e.aim_yaw) * .45f; const f32 range = std::max(.5f, dist(from, at)); const bool sniper = e.type == E::Marksman, at_dog = m.foe >= 0;
-    const f32 off = std::fabs(wrap_pi(yaw_from_dir(at - from) - e.aim_yaw)), bite = !pumps(e) ? d.gun_damage * heft(e) : !h.cover ? 19.f : e.type == E::Assault ? 25.f : 28.f; bool hit = false; vec3 dir;
+    Sim& s = t.s; const EnemyDef& d = edef(e.type); const Habit& h = habit(e); const vec3 from = gun_of(e) + forward_of(e.aim_yaw) * .45f; const f32 range = std::max(.5f, dist(from, at)); const bool sniper = e.type == E::Marksman && !lame(e), at_dog = m.foe >= 0;
+    const f32 off = std::fabs(wrap_pi(yaw_from_dir(at - from) - e.aim_yaw)), bite = lame(e) ? LAME_BITE : !pumps(e) ? d.gun_damage * heft(e) : !h.cover ? 19.f : e.type == E::Assault ? 25.f : 28.f; bool hit = false; vec3 dir;
     if (sniper) {                                           // the beam froze a moment ago: whoever has moved out of it since is safe
         dir = dir_from_yaw_pitch(e.aim_yaw, e.aim_pitch); const vec3 to = at - eye_of(e); const f32 along = dot(to, dir), aside = length(to - dir * along); const bool warns = m.bursts <= 1 && !at_dog && m.who >= 0 && dot(normalize(flat(e.pos - s.players[m.who].body.pos)), forward_of(s.players[m.who].yaw)) < .35f;      // whoever cannot have seen the beam hears the first one crack past
         hit = !blind && !warns && aside < .40f && s.rng.chance(at_dog ? .9f : std::min(1.f, d.gun_accuracy * enemy_aim(std::max(1, s.wave.number)) * 1.3f) * mercy(t, m.who, bite));
         dir = normalize((hit ? at : eye_of(e) + dir * std::max(2.f, along) + right_of(e.aim_yaw) * s.rng.range(-.5f, .5f) + vec3{0, s.rng.range(-.1f, .5f), 0}) - from);
     } else {
-        f32 chance = d.gun_accuracy * (!pumps(e) ? 1.f : h.cover ? 3.2f : 2.2f) * enemy_aim(std::max(1, s.wave.number)) * clampf(1.2f - range / (h.aim_m * 2.6f), .15f, 1.f);
+        f32 chance = (lame(e) ? LAME_AIM : d.gun_accuracy) * (!pumps(e) ? 1.f : h.cover ? 3.2f : 2.2f) * enemy_aim(std::max(1, s.wave.number)) * clampf(1.2f - range / (h.aim_m * 2.6f), .15f, 1.f);
         if (m.bursts <= 1) chance *= .35f;                  // the first burst is a warning
         chance *= 1.f - .8f * sat(m.press);                 // rounds of a machine gun fly past his ears
         if (length(flat(e.vel)) > 1.2f && e.type != E::Juggernaut && e.type != E::Heavy) chance *= .75f;
@@ -82,20 +83,20 @@ static void shoot(Turn& t, Enemy& e, Mind& m, vec3 at, bool blind) {
     const f32 way = hit ? range - .4f : 90.f, flew = sim_stray_bullet(s, from, dir, way); e.shot_seq++; s.emit({Ev::EnemyShot, (i16)e.id, (i16)e.gun, 0, from, dir, flew < way ? flew : hit ? range : 60.f});
     if (hit && flew < way) m.lost++; else if (hit) {        // stopped by a counter: see use_gun()
         m.lost = 0; m.vain = 0;
-        if (at_dog) sim_hurt_enemy(s, s.enemies[m.foe], bite * 1.6f, HIT_BODY, at, dir, -1, e.gun, (u8)Hurt::Bullet); else { const f32 harm = bite * (pumps(e) ? .88f : 1.f) * weapon_damage({e.gun}, range) / std::max(1.f, wdef(e.gun).damage); t.w.hurt[m.who] += harm; t.w.pain[m.who] += harm; sim_hurt_player(s, m.who, harm, from, e.id); }
+        if (at_dog) sim_hurt_enemy(s, s.enemies[m.foe], bite * 1.6f, HIT_BODY, at, dir, -1, e.gun, (u8)Hurt::Bullet); else { const f32 harm = bite * (pumps(e) ? .88f * pump_at(range) : weapon_damage({e.gun}, range) / std::max(1.f, wdef(e.gun).damage)); t.w.hurt[m.who] += harm; t.w.pain[m.who] += harm; sim_hurt_player(s, m.who, harm, from, e.id); }
     }
 }
 
 // Aims at `at`. When he may, he raises the gun, waits until he has reacted and until it is his turn, shoots a burst and rests. blind: at a place where he only thinks somebody is.
 Hands use_gun(Turn& t, Enemy& e, Mind& m, vec3 at, bool may, bool blind) {
-    Sim& s = t.s; const EnemyDef& d = edef(e.type); const Habit& h = habit(e); const bool sniper = e.type == E::Marksman, heavy = e.type == E::Heavy || e.type == E::Juggernaut;
+    Sim& s = t.s; const EnemyDef& d = edef(e.type); const Habit& h = habit(e); const bool sniper = e.type == E::Marksman && !lame(e), heavy = e.type == E::Heavy || e.type == E::Juggernaut;
     if (!(sniper && m.raise > h.raise_s - .35f)) aim_at(t, e, at, h.swing);                  // the beam stands still for the last third of a second
     if (m.burst > 0 && m.foe < 0 && m.who >= 0 && m.slot != m.who) m.burst = 0;             // somebody else has hit him in the middle of it and he has turned round: that one needs a turn of its own
     if (m.burst > 0) {
         set(e, EState::Fire); m.slot_t = .6f; const f32 gap = 60.f / pace(e.gun);
         for (int n = 0; n < 2 && m.shot_t <= 0 && m.burst > 0; n++) { shoot(t, e, m, at, blind || !m.sees); m.shot_t += gap; m.burst--; m.mag--; }
         if (m.mag <= 0) m.burst = 0;
-        if (m.burst <= 0) { m.rest = d.burst_pause * s.rng.range(.8f, 1.5f) / t.skill; m.raise = sniper ? 0.f : h.raise_s * .5f; m.salvo++; flag(e, EF_LASER, false); }
+        if (m.burst <= 0) { m.rest = (lame(e) ? LAME_REST_S : d.burst_pause) * s.rng.range(.8f, 1.5f) / t.skill; m.raise = sniper ? 0.f : h.raise_s * .5f; m.salvo++; flag(e, EF_LASER, false); }
         return Hands::Burst;
     }
     if (!may || m.mag <= 0) { drop_aim(e, m); return Hands::Low; }
@@ -108,7 +109,7 @@ Hands use_gun(Turn& t, Enemy& e, Mind& m, vec3 at, bool may, bool blind) {
     if (in_line(s, e, at)) { m.shut_t += t.dt; if (m.shot_t <= 0) { m.side = -m.side; m.shot_t = .8f; } return Hands::Up; }                // a friend in the way: one step aside, no shot. When that goes on he walks round, see round_them()
     m.shut_t = 0; if (m.press > .9f && !s.rng.chance(t.dt * .5f)) return Hands::Up;      // under machine gun fire only now and then one dares to
     if (m.foe < 0 && m.who >= 0 && !my_turn(t, m, m.who)) return Hands::Up;
-    m.burst = std::clamp(pumps(e) ? 1 : (int)std::lround((f32)d.burst * s.rng.range(.75f, 1.25f)), 1, m.mag); m.bursts++; m.shot_t = 0; if (s.rng.chance(.22f)) say(t, e, m, Voice::Attack, 5.f);
+    m.burst = std::clamp(lame(e) ? LAME_BURST : pumps(e) ? 1 : (int)std::lround((f32)d.burst * s.rng.range(.75f, 1.25f)), 1, m.mag); m.bursts++; m.shot_t = 0; if (s.rng.chance(.22f)) say(t, e, m, Voice::Attack, 5.f);
     return Hands::Burst;
 }
 

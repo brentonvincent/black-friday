@@ -45,7 +45,7 @@ void sense(Turn& t, Enemy& e, Mind& m, f32 dt) {
     const Player& p = s.players[who]; const f32 far = dist(p.body.pos, e.pos);
     // A robot dog or a sentry gun that stands closer than the player draws the fire. A drone hangs over his head where everybody sees it: every third one shoots at that first, unless the player stands right in front of him.
     for (int i = 0; i < MAX_ENEMIES; i++) {
-        const Enemy& q = s.enemies[i]; if (!q.alive() || q.team != TEAM_PLAYERS || q.state == EState::Booting || q.state == EState::Knocked) continue;
+        const Enemy& q = s.enemies[i]; if (!q.alive() || q.team != TEAM_PLAYERS || q.state == EState::Booting || q.state == EState::Knocked || (q.type == E::Sentry && !q.rounds) /* it has gone quiet: nobody wastes a bullet on it */) continue;
         const bool air = q.type == E::Drone; if (air ? beast || e.id % 3 || far < 6.f : q.type != E::RoboDog && q.type != E::Sentry) continue;
         const f32 k = dist(q.pos, e.pos); if (k < (air ? 24.f : 18.f) && (air || k + 1.f < far) && sim_sight(s, eye, q.pos + vec3{0, air ? .15f : .5f, 0})) { m.foe = i; break; }
     }

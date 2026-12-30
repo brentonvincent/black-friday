@@ -8,10 +8,10 @@ namespace bf {
 constexpr f32 PAD_LONG_S = .22f;                            // held longer than this it is the long press
 struct PadHands {                                           // kept between frames, part of Controls
     // buttons
-    struct Button { bool on = false, spent = false, waits = false, late = false; f32 t = 0, tap = 0; } button[CODE_PAD_END - CODE_PAD];      // on: it is down. spent: it went down in a menu, it counts again after he has let go. waits: short or long is not decided yet. late: the long one is on. tap: seconds the short one still counts as held
+    struct Button { bool on = false, spent = false, waits = false, late = false, ran = false, helps = false; f32 t = 0, tap = 0; } button[CODE_PAD_END - CODE_PAD];      // on: it is down. spent: it went down in a menu, it counts again after he has let go. waits: short or long is not decided yet. late: the long one is on. tap: seconds the short one still counts as held
     u64 held = 0, hit = 0;                                  // one bit for every action in key_actions(): held now, went down this frame
     f32 talk_t = 0;                                         // in a menu: how long the button for the walkie-talkie has been down
-    bool run = false; f32 slack = 0;                        // the left stick was pressed: he runs until he stops. slack: how long the stick has not pointed ahead
+    bool run = false;                                       // he holds the button for Use to run with it (Settings::pad_run)
     // the view
     f32 edge = 0;                                           // how long the stick has been at its edge: the longer, the faster he turns
     struct { u16 id = 0; f32 grip = 0, pull = 0; vec3 at; vec2 was; bool aimed = false; } help;      // the aim help (pad_aim.cpp). id: the enemy it is about, grip: how firmly it holds 0..1, at: the point on him, was: where that point was in the last frame (yaw, pitch), pull: seconds left of the turn towards him when he takes aim

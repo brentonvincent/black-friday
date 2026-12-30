@@ -23,7 +23,7 @@ struct Player {
     i32 money = START_MONEY, earned = 0; u16 kills = 0, headshots = 0, downs = 0, revives = 0; bool flashlight = false; f32 drink_t = 0; i8 cart = -1; i8 reviving = -1; f32 revive_t = 0, use_t = 0; i16 use_target = -1; bool ready = false;
     f32 step_phase = 0; vec3 mantle_from, mantle_to; f32 spawn_protect = 0;
     u8 loadout_seq = 0, spawn_seq = 0;                      // raised by the host when it changes the weapons / puts the player somewhere; the owner's machine then takes over the host's weapons / position
-    f32 redeem = 0;                                         // down: 0..1, how much of the two kills is done that bring him back up. The host counts it
+    f32 redeem = 0; u8 falls = 0;                           // down: 0..1, how much of the kills is done that bring him back up; how often he has gone down in this wave, see stand_kills(). The host counts it
     f32 shield = 0;                                         // a riot shield taken from the floor: what it can still take (up to SHIELD_HP), 0 = he has none. The host owns it
     u8 sentries = 0;                                        // sentry guns he carries, folded
     u8 smokes = 1;                                          // smoke bombs: everybody starts with one
@@ -37,8 +37,8 @@ struct Player {
 // use_target = what F is held on (codes of sim_use_target), use_t its progress. revive_t: for the helper (reviving >= 0) and for the downed player. step_phase 0..2, feet land at 0 and 1. cart = index of the cart being pushed.
 // The shield stands on the floor in front of him while he crouches and stops what comes from there; both hands stay on the gun. Otherwise it hangs on his back and covers that.
 inline bool shield_up(const Player& p) { return p.shield > 0 && p.stance == Stance::Crouch; }
-enum class EState : u8 { None, Rappel, Idle, Move, Cover, Aim, Fire, Reload, Throw, Melee, Leap, Stagger, Vault, Knocked, Booting, Dying, Dead, Fallen };   // Knocked: robot dog waiting to be rebooted. Fallen: a leg gave way: down within .45 s, on hands and knees until 1.35 s, up again at FALL_S. He does not shoot in that time
-constexpr f32 FALL_S = 2.3f, FALL_DOWN_S = .45f, FALL_UP_AT_S = 1.35f;
+enum class EState : u8 { None, Rappel, Idle, Move, Cover, Aim, Fire, Reload, Throw, Melee, Leap, Stagger, Vault, Knocked, Booting, Dying, Dead, Fallen };   // Knocked: robot dog waiting to be rebooted. Fallen: a leg gave way: down within .45 s, and at LAME_AT_S he is somebody who fights on from the floor (EF_LAME). He does not shoot in that time
+constexpr f32 FALL_DOWN_S = .45f, LAME_AT_S = 1.15f;
 struct Enemy {
     u16 id = 0; EnemyType type = EnemyType::Looter; u8 team = TEAM_LIQUIDATORS, look = 0; EState state = EState::None; f32 state_t = 0; vec3 pos, vel; f32 yaw = 0, aim_yaw = 0, aim_pitch = 0; f32 hp = 0, hp_max = 0, armor = 0; u8 flags = 0; WeaponId gun = WeaponId::None; i8 owner = -1; u16 shot_seq = 0; u8 hit_seq = 0, hit_part = 0; vec3 hit_dir; f32 rope_y = 0;
     i8 goal = -1;                                           // saboteur: the circuit whose panel it is heading for
@@ -48,7 +48,7 @@ struct Enemy {
     bool hostile() const { return alive() && team == TEAM_LIQUIDATORS && state != EState::Knocked && state != EState::Booting; }   // counts for the wave
 };
 // rope_y = height above the landing spot while in Rappel; id is never reused within a match, the array index is
-enum EnemyFlags : u8 { EF_LIGHT_ON = 1, EF_CROUCH = 2, EF_SHIELD_UP = 4, EF_LASER = 8, EF_SEEN = 16, EF_SABOTEUR = 32, EF_MENDED = 64, EF_BOMB = 128, EF_NOBODY = EF_CROUCH };   // EF_SEEN: shown on the map; EF_SABOTEUR: heading for a breaker panel with a toolbox; EF_NOBODY: a helicopter that has not found anybody for a while; EF_MENDED: a robot dog that has been started again once. The next time it stays broken. EF_BOMB: see below
+enum EnemyFlags : u8 { EF_LIGHT_ON = 1, EF_CROUCH = 2, EF_SHIELD_UP = 4, EF_LASER = 8, EF_SEEN = 16, EF_SABOTEUR = 32, EF_MENDED = 64, EF_BOMB = 128, EF_NOBODY = EF_CROUCH, EF_LAME = EF_MENDED };   // EF_SEEN: shown on the map; EF_SABOTEUR: heading for a breaker panel with a toolbox; EF_NOBODY: a helicopter that has not found anybody for a while; EF_MENDED: a robot dog that has been started again once. The next time it stays broken. EF_BOMB: see below
 // A bomb. From wave 6 on some of every class wear one, only the looters never do. They look and fight like the others; once such a one is dead it beeps for BOMB_BEEP_S and blows up. A drone that carries one is a kamikaze: it dives at you.
 inline bool wears_bomb(const Enemy& e) { return (e.flags & EF_BOMB) && e.type != EnemyType::Drone; }
 inline bool dives(const Enemy& e) { return (e.flags & EF_BOMB) && e.type == EnemyType::Drone; }
@@ -128,6 +128,7 @@ struct AiWorld; struct AiWorldDeleter { void operator()(AiWorld*) const; };
 struct Ladder { vec3 foot; f32 yaw = 0, height = 3, width = .5f; };
 constexpr f32 RUNG = .30f, CLIMB_GAP = .10f;               // rungs lie at foot.y + RUNG, 2 x RUNG ... The middle of a climber's body is body.radius + CLIMB_GAP in front of them
 struct HelperRule { u8 minutes = 0, tough = 1, power = 1, aim = 1; };   // minutes of fighting it stays, 0 = until somebody brings it down. tough, power, aim: 0 weak, 1 normal, 2 strong, 3 the most, see HELPER_TOUGH, HELPER_POWER and helper_hits() in rules.h
+inline constexpr HelperRule HELPER_USUAL[3] = {{0, 2, 0, 3}, {0, 2, 0, 2}, {0, 1, 1, 1}};      // what a new player finds in the settings: drones and dogs take a lot and aim well, but hit softly. The way our first player has set them after 43 waves
 struct Sim {
     bool host = true; u32 tick = 0; f64 time = 0; Rng rng; const MapData* map = nullptr; std::shared_ptr<NavGrid> nav;
     Player players[SIM_PLAYERS]; Enemy enemies[MAX_ENEMIES]; Projectile projectiles[MAX_PROJECTILES]; Pickup pickups[MAX_PICKUPS]; Cart carts[MAX_CARTS]; Placed placed[MAX_PLACED];
@@ -135,6 +136,7 @@ struct Sim {
     u8 paused = 0; f32 back_in = 0; bool guests_pause = true;       // one bit for each player who has the menu open: then the world stands still for everybody, while the network goes on. back_in: seconds until it moves again, so that nobody is surprised
     Caps caps;                                              // chosen by the host, too: how many of everything each player may have
     HelperRule helper[3];                                   // chosen by the host for the players' own helpers: 0 the drones, 1 the robot dogs, 2 the sentry guns (they have no clock, only rounds)
+    int first_wave = 1;                                     // chosen by the host before sim_start(): the match begins with this one, see start_open()
     u8 down_pick = 0; bool two_kills = true;                // chosen by the host: seconds a player has after falling down (0 = more with every wave, down_time()), and whether two kills bring him back up
     bool still() const { return paused || back_in > 0; }
     std::vector<SimEvent> events;                           // filled during a tick; the caller drains it

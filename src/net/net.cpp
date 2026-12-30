@@ -102,7 +102,7 @@ bool net_join(const NetConfig& c, u64 id, std::string_view password) {
         if (r.note.locked && net::room_fold(room.password).empty()) return refuse("This room has a password. Ask the host for it.", room);
         if (net::other_version(r.note, c.build) && (!r.note.locked || r.note.version.empty())) {          // no need to knock there. With a password we do: only somebody who knows it learns more
             refuse(net::OTHER_VERSION, room); NetOther& o = g_offline_other; o.yes = true; o.host = r.note.host; o.room = room; if (r.note.version.empty() || c.version.empty()) return false;
-            o.version = r.note.version; const int k = net::version_order(o.version, c.version); o.newer = k > 0; o.older = k < 0; return false;
+            o.version = r.note.version; const int k = net::version_order(o.version, c.version); o.newer = k > 0; o.older = k < 0; o.gives = o.newer && (r.note.flags & net::NOTE_GIVES); return false;
         }
         return open(c, false, room, {}, room.password, &r);
     }

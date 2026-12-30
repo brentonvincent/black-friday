@@ -68,6 +68,7 @@ python3 tools/brightness.py store|dark|lamp x_hero.png                   the use
 | `load_list.cpp` | what a map needs on the card (`data/shared.txt`) |
 | `sky.cpp`, `sun.cpp` | the open sky of a map and its sun: `sky_open.glsl` (air, clouds, stars, sea, land far below), `sun.glsl` (its shadows), see "Maps other than the store" |
 | `outline.cpp` | the example of a part (see "Add a part") |
+| `heat.cpp` | the heat view of the holo sight: `heat.frag` draws everything with `DrawItem::heat` once more, half size and through walls; `post_optic.frag` shows it, and only in the glass. `PostSettings::heat` 0 = off, then it costs nothing |
 | `fx.h`, `fx_sprites.cpp`, `fx_decals.cpp` | particles, beams and marks: `shaders/fx_shared.h` (structures), `fx_light.comp`, `fx_sprite.vert/.frag`, `decal_box.vert/.frag`, `decal.glsl` |
 | `fx_rain.cpp` | rain: `rain_top.vert` (the level from above: where the sky is open), `rain_fall.comp` + `rain_drop.vert/.frag` (falling drops, splashes, water dripping from roofs), `rain_rings.glsl` (puddles), `rain_beads.glsl` (drops on guns and cars), `rain.glsl` (`under_sky()` for every shader) |
 | `volumetric.cpp` | the air: `vol_air.comp` (haze that takes on the light around it), `vol_beams.comp` + `vol_soft.comp` (cones of flashlights and headlights, moonlight under the skylights), `haze.glsl` (how the other shaders use it) |
@@ -100,13 +101,13 @@ python3 tools/brightness.py store|dark|lamp x_hero.png                   the use
 | shading | `mesh_fwd.frag` once per pixel (depth test EQUAL), then `sky.frag` | `R.hdr` |
 | **Stage::Lit** | | |
 | see-through | `mesh_blend.frag`, far to near, the gun's glass last | `R.hdr` |
-| **Stage::Picture** | outline | |
+| **Stage::Picture** | outline, warm bodies (`heat.frag`, only while somebody looks through a charged holo sight) | `heat_image()` |
 | rain | `rain_fall.comp` together with the shadow maps and the light grid: works out all drops of this picture | drawn at the start of the next pass |
 | particles | `fx_sprite.frag`: particles, beams and marks on glass in one order from far to near, those of the gun last | `R.hdr`, `fx_fresh()` (where they are: the anti-aliasing trusts its memory less there) |
 | anti-aliasing | from here on everything has the size of the window. `taa_small.comp` (coarse brightness and color), `taa_light.comp` (how has the light changed since the last frame?), `taa_look.comp` (where was this pixel, was it in view, thin lines seen lately), `taa.comp` (average of the shifted frames at window size) | `R.taa[]` (window size) |
 | glow | `bloom_down.comp` (smaller and smaller copies), `post_glow.comp` (their sum on the way back up), `exposure.comp` | `R.bloom` (whole chain), `R.exposure` |
 | tone + grade | `tonemap.frag`: also bends the picture where drops are, blurs the near end of the gun and shows the round picture of a scope | `R.final` |
-| sights | `post_optic.frag`: the mark in every pane of `optic_glass` of `att_reddot*` and `att_holo` | `R.final` |
+| sights | `post_optic.frag`: the mark in every pane of `optic_glass` of `att_reddot*` and `att_holo`, in the holo sight also the heat view | `R.final` |
 | **Stage::Final** | | |
 | interface | `ui.frag` | `R.final` |
 

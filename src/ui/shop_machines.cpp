@@ -82,7 +82,7 @@ namespace {
 constexpr int BALLS = 34; constexpr f32 BALL = 37;
 struct Ball { vec2 at; int color; WeaponId gun; f32 turn; };
 std::array<Ball, BALLS> heap() {                            // the same pile every time: four rows, each lying in the gaps of the one below
-    std::array<Ball, BALLS> b{}; static const std::vector<WeaponId> GUNS = [] { std::vector<WeaponId> all; for (int i = (int)WeaponId::ImpulseBuy; i < (int)WeaponId::COUNT; i++) if ((WeaponId)i != WeaponId::DartBlaster && weapon_ready((WeaponId)i)) all.push_back((WeaponId)i); return all; }(); int n = 0; static constexpr int ROW[4] = {10, 9, 9, 6}; f32 y = -BALL; u32 r = 90210;
+    std::array<Ball, BALLS> b{}; static const std::vector<WeaponId> GUNS = [] { std::vector<WeaponId> all; for (int i = (int)WeaponId::ImpulseBuy; i < (int)WeaponId::COUNT; i++) if ((WeaponId)i != WeaponId::RayGun && (WeaponId)i != WeaponId::DartBlaster && weapon_ready((WeaponId)i)) all.push_back((WeaponId)i); return all; }(); int n = 0; static constexpr int ROW[4] = {10, 9, 9, 6}; f32 y = -BALL; u32 r = 90210;
     auto rnd = [&] { r = r * 1664525u + 1013904223u; return (r >> 16) / 65535.f; };
     for (int i = 0; i < 4; i++) { f32 x0 = i == 0 ? 0.f : i == 3 ? 2.4f : i * .5f; for (int k = 0; k < ROW[i] && n < BALLS; k++, n++) b[(size_t)n] = {{(x0 + k + .5f) * (BALL * 2.02f) + (rnd() - .5f) * 7, y + (rnd() - .5f) * 7}, (int)(rnd() * 4.99f), GUNS[(size_t)(rnd() * ((f32)GUNS.size() - .01f))], (rnd() - .5f) * 1.5f}; y -= BALL * 1.72f; }
     return b;

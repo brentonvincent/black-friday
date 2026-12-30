@@ -14,7 +14,7 @@ static vec3 sole(const Person& p, int point) { const Rig& r = *rig(); const int 
 static vec3 ahead(const mat4& m) { return normalize(mul_dir(m, {0, 0, -1})); }
 static bool sound(const Person& p) { for (const mat4& m : p.model) for (int c = 0; c < 4; c++) for (int r = 0; r < 4; r++) if (!std::isfinite(m.m[c][r]) || std::fabs(m.m[c][r]) > 1e4f) return false; for (int c = 0; c < 4; c++) for (int r = 0; r < 4; r++) if (!std::isfinite(p.x.m[c][r]) || !std::isfinite(p.gun.m[c][r])) return false; return true; }
 static f32 off_line(vec3 at, vec3 from, vec3 dir) { const vec3 d = at - from; return length(d - dir * dot(d, dir)); }
-static constexpr WeaponId GUNS[] = {WeaponId::StockingStuffer, WeaponId::ImpulseBuy, WeaponId::PriceCheck, WeaponId::ExpressLane, WeaponId::AssemblyRequired, WeaponId::NightShift, WeaponId::Doorbuster, WeaponId::BulkBuy, WeaponId::Layaway, WeaponId::RainCheck, WeaponId::DartBlaster};
+static constexpr WeaponId GUNS[] = {WeaponId::StockingStuffer, WeaponId::ImpulseBuy, WeaponId::PriceCheck, WeaponId::ExpressLane, WeaponId::AssemblyRequired, WeaponId::NightShift, WeaponId::Doorbuster, WeaponId::BulkBuy, WeaponId::Layaway, WeaponId::RainCheck, WeaponId::DartBlaster, WeaponId::RayGun};
 static vec3 fwd(f32 yaw) { return dir_from_yaw_pitch(yaw, 0); }
 
 // ---- feet ----
@@ -441,7 +441,7 @@ static void armor(Stage& st) {
     std::printf("armor of the Juggernaut: %d plates off his arms, %d off his legs, %d off his chest, all of them come to rest\n", n[0], n[1] - n[0], n[2] - n[1]);
 }
 
-// ---- a hit in the leg: it gives way, he drops onto hands and knees, holds himself there and gets up again (EState::Fallen) ----
+// ---- a hit in the leg: it gives way, he drops onto hands and knees (EState::Fallen), and from then on he is somebody who sits on the floor with a pistol (EF_LAME): aims, drags himself along, aims again ----
 static vec3 joint(const Person& p, Bn b) { return bone(p, b).pos(); }
 static void legs(Stage& st) {
     static constexpr EnemyType T[] = {EnemyType::Looter, EnemyType::Assault, EnemyType::Specialist, EnemyType::Marksman, EnemyType::Riot, EnemyType::Handler, EnemyType::Paratrooper}; static const char* const HOW[] = {"aims", "walks", "runs", "crouches"}; static constexpr f32 V[] = {0, 1.6f, 4.4f, 0};
@@ -451,19 +451,22 @@ static void legs(Stage& st) {
         const std::string who = std::string(edef(t).name) + " " + HOW[how] + (leg ? ", left leg" : ", right leg"); const u8 shield = t == EnemyType::Riot ? EF_SHIELD_UP : 0; constexpr f32 AT = 1.f; n++;
         st.begin(); st.foe(0, t, {}, .7f); st.script = [&](Stage& s) { Enemy& e = s.s.enemies[0]; const f32 u = s.t - AT;
             if (u < 0) { e.flags = shield | (how == 3 ? EF_CROUCH : 0); if (V[how] > 0) Stage::go(e, fwd(.7f) * V[how]); else { e.state = EState::Aim; e.state_t += TICK; } return; }
-            if (u < FALL_S) { if (e.state != EState::Fallen) { const Person& p = *person_shown(true, 0); SimEvent h{Ev::BloodHit, (i16)e.id, HIT_LEG, 1}; h.pos = (joint(p, leg ? CALF_L : CALF_R) + joint(p, leg ? FOOT_L : FOOT_R)) * .5f; h.dir = fwd(.7f) * -1.f; characters_event(h, s.s); e.hit_part = HIT_LEG; e.hit_seq++; e.hit_dir = h.dir; e.flags = 0; } Stage::go(e, e.vel * .86f); e.state = EState::Fallen; e.state_t = u; }
-            else { e.flags = shield; e.state = EState::Aim; e.state_t = u - FALL_S; e.vel = {}; } };
+            if (u < LAME_AT_S) { if (e.state != EState::Fallen) { const Person& p = *person_shown(true, 0); SimEvent h{Ev::BloodHit, (i16)e.id, HIT_LEG, 1}; h.pos = (joint(p, leg ? CALF_L : CALF_R) + joint(p, leg ? FOOT_L : FOOT_R)) * .5f; h.dir = fwd(.7f) * -1.f; characters_event(h, s.s); e.hit_part = HIT_LEG; e.hit_seq++; e.hit_dir = h.dir; e.flags = EF_LAME; } Stage::go(e, e.vel * .86f); e.state = EState::Fallen; e.state_t = u; }
+            else { const f32 v = u - LAME_AT_S; const bool crawls = v > 2.f && v < 5.f; e.flags = EF_LAME; e.gun = WeaponId::StockingStuffer; const EState now = crawls ? EState::Move : EState::Aim; e.state_t = now == e.state ? e.state_t + TICK : 0; e.state = now; if (crawls) Stage::go(e, fwd(.7f) * .48f); else e.vel = {}; if (v > 1.2f && v < 1.21f) e.shot_seq++; } };
         vec3 before[BONES]; bool any = false; f32 down = 9; bool first = false, told = false;
-        while (st.t < AT + FALL_S + .8f) {
+        f32 tall = 0, seat = 0, tall_crawl = 0; while (st.t < AT + LAME_AT_S + 6.6f) {
             st.frame(1 / 60.f); const Person* p = person_shown(true, 0); if (!p) continue; const f32 u = st.t - AT; const vec3 at = st.s.enemies[0].pos; vec3 now[BONES]; for (int b = 0; b < BONES; b++) now[b] = joint(*p, (Bn)b) - at;
             // a stretched arm that flies back and the leg of a runner in full swing are faster than anything else: they count less
             if (any && u > 0) for (const Bn b : {PELVIS, HEAD, HAND_L, HAND_R, CALF_L, CALF_R, FOOT_L, FOOT_R}) if (const f32 d = dist(now[b], before[b]) * (b == HAND_L || b == HAND_R || (u < .2f && b >= THIGH_L && b <= TOE_R) ? .6f : 1.f); d > fast) { fast = d; char q[90]; std::snprintf(q, sizeof q, "%s, %s after %.2f s", who.c_str(), BONE[b], u); fastest = q; }
             for (const Bn b : {CALF_L, CALF_R, FOOT_L, FOOT_R, TOE_L, TOE_R, FINGERS_L, FINGERS_R, HEAD}) if (u > 0) deep = std::min(deep, now[b].y);
             std::copy(now, now + BONES, before); any = true;
             const f32 mine = now[leg ? CALF_L : CALF_R].y, other = now[leg ? CALF_R : CALF_L].y; if (down > 8 && std::min(mine, other) < .17f) { down = u; first = mine <= other + .02f; }
-            if (u > FALL_DOWN_S + .1f && u < FALL_UP_AT_S - .1f && !told) { const f32 hand = std::min({now[HAND_L].y, now[HAND_R].y, now[FINGERS_L].y, now[FINGERS_R].y}); told = !(now[PELVIS].y < .72f && now[HEAD].y < 1.12f && std::min(mine, other) < .20f && hand < (shield ? .34f : .26f)); CHECK(!told, "%s, %.2f s after the hit: hips %.2f, head %.2f, knees %.2f and %.2f, lower hand %.2f m high", who.c_str(), u, now[PELVIS].y, now[HEAD].y, mine, other, hand); }
+            if (const f32 v = u - LAME_AT_S; v > .7f) { (v > 2.6f && v < 5.f ? tall_crawl : tall) = std::max(v > 2.6f && v < 5.f ? tall_crawl : tall, now[HEAD].y); if (v < 2 || v > 5.6f) seat = std::max(seat, now[PELVIS].y); }
+            if (u > FALL_DOWN_S + .1f && u < LAME_AT_S - .1f && !told) { const f32 hand = std::min({now[HAND_L].y, now[HAND_R].y, now[FINGERS_L].y, now[FINGERS_R].y}); told = !(now[PELVIS].y < .72f && now[HEAD].y < 1.12f && std::min(mine, other) < .20f && hand < (shield ? .34f : .26f)); CHECK(!told, "%s, %.2f s after the hit: hips %.2f, head %.2f, knees %.2f and %.2f, lower hand %.2f m high", who.c_str(), u, now[PELVIS].y, now[HEAD].y, mine, other, hand); }
         }
-        const Person& p = *person_shown(true, 0); const vec3 at = st.s.enemies[0].pos; late = std::max(late, down); his += first; CHECK(down < .42f, "%s: his knee is on the floor after %.2f s", who.c_str(), down); CHECK(joint(p, PELVIS).y - at.y > .76f && joint(p, HEAD).y - at.y > 1.36f, "%s: he does not stand again", who.c_str()); off = std::max(off, length(head_off(st)));
+        const Person& p = *person_shown(true, 0); const vec3 at = st.s.enemies[0].pos; late = std::max(late, down); his += first; CHECK(down < .42f, "%s: his knee is on the floor after %.2f s", who.c_str(), down); (void)at; const f32 miss = std::acos(clampf(dot(ahead(p.gun), dir_from_yaw_pitch(st.s.enemies[0].aim_yaw, st.s.enemies[0].aim_pitch)), -1, 1)) / DEG; const vec3 o = head_off(st);
+        if (how == 0 && leg == 0) { std::printf("  %-12s sits with his hips %.2f and his head %.2f m high, crawls with it at %.2f m; his pistol points %.0f degrees past what he aims at; the head is %.2f %.2f %.2f m from where the rules look\n", edef(t).name, seat, tall, tall_crawl, miss, o.x, o.y, o.z); for (const Bn b : {PELVIS, CHEST, HEAD, CALF_L, CALF_R, FOOT_L, FOOT_R, HAND_L, HAND_R}) { const vec3 q = joint(p, b) - at; if (t == EnemyType::Assault) std::printf("    %-14s right %5.2f up %5.2f ahead %5.2f\n", BONE[b], dot(q, right_of(.7f)), q.y, dot(q, fwd(.7f))); } }
+        CHECK(seat < .30f && tall < .75f && tall_crawl < .75f, "%s: he stays on the floor (hips %.2f, head %.2f and %.2f m)", who.c_str(), seat, tall, tall_crawl); CHECK(miss < 25, "%s: his pistol points %.0f degrees away", who.c_str(), miss); off = std::max(off, length(o));
     }
     std::printf("legs: %d men are hit in the leg: a knee is on the floor after %.2f s at the latest, in %d of them the one that was hit comes first; the fastest thing goes %.0f cm between two pictures (%s; hands, and a runner's legs at the start, may go 1.7 times as far), nothing is deeper than %.1f cm in the floor, and afterwards the head is at most %.0f cm from where the rules look for it\n", n, late, his, fast * 100, fastest.c_str(), std::max(0.f, -deep) * 100, off * 100);
     CHECK(his >= n * 9 / 10, "only %d of %d fall over the leg that was hit", his, n); CHECK(fast < .13f, "%s: %.0f cm between two pictures", fastest.c_str(), fast * 100); CHECK(deep > -.03f, "%.1f cm in the floor", -deep * 100); CHECK(off < .12f, "%.0f cm", off * 100);
@@ -487,7 +490,7 @@ static void last_hits(Stage& st) {
 // ---- the Riot and his own shield: whatever he does he never comes through the plate, and a blow against it opens it to his left like a door ----
 static void plate(Stage& st) {
     using S = EState; struct Do { const char* name; S state; f32 speed, secs; int leg; }; static constexpr Do ALL[] = {{"stands", S::Idle, 0, 1, 0}, {"walks", S::Move, 1.5f, 2, 0}, {"hurries", S::Move, -1, 2, 0}, {"aims", S::Aim, 0, 1, 0}, {"walks and shoots", S::Fire, 1.4f, 2, 0}, {"rams", S::Melee, 0, .8f, 0}, {"reloads", S::Reload, 0, 1.7f, 0}, {"reloads walking", S::Reload, 1.4f, 1.7f, 0},
-        {"staggers", S::Stagger, 0, .38f, 0}, {"is torn open", S::Stagger, 0, .93f, 0}, {"falls over his right leg", S::Fallen, 0, FALL_S, 1}, {"falls over his left leg", S::Fallen, 0, FALL_S, 2}, {"falls running, right leg", S::Fallen, -1, FALL_S, 1}, {"falls running, left leg", S::Fallen, -1, FALL_S, 2}};
+        {"staggers", S::Stagger, 0, .38f, 0}, {"is torn open", S::Stagger, 0, .93f, 0}, {"falls over his right leg", S::Fallen, 0, LAME_AT_S, 1}, {"falls over his left leg", S::Fallen, 0, LAME_AT_S, 2}, {"falls running, right leg", S::Fallen, -1, LAME_AT_S, 1}, {"falls running, left leg", S::Fallen, -1, LAME_AT_S, 2}};
     f32 head = -9, arm = -9, knee = -9, dips = 0, open = 0, upright = 1; const char *who_head = "", *who_arm = "", *who_knee = ""; int open_n = 0;
     for (const Do& c : ALL) {
         constexpr f32 AT = 1.f; const f32 v = c.speed < 0 ? edef(EnemyType::Riot).speed_run : c.speed; const bool down = c.state == S::Fallen || c.state == S::Stagger; st.begin(); st.foe(0, EnemyType::Riot, {}, 0);

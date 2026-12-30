@@ -54,7 +54,7 @@ struct PushRain { PTR(RwRainBuf) out_; PTR(RwUintBuf) args; PTR(DripBuf) drips; 
 struct PushRainDraw { PTR(RainBuf) list; };
 struct PushRainTop { PTR(InstBuf) inst; PTR(PosBuf) pos; vec4 map; };
 struct PushDecals { PTR(DecalBuf) decals; uint tex, tex_m, tex_nr, pad; };
-struct PushOptic { uint inst, kind; float light; };        // kind 1: dot, 2: ring
+struct PushOptic { uint inst, kind; float light, heat, charge; uint tex_heat; };        // kind 1: dot, 2: ring
 struct PushDrops { PTR(DropBuf) drops; float shape; };      // shape: height / width of the picture
 struct PushTone { uint src, copies, glow, drops, near, debug; float copy_count, core; uint motion; float shutter; };      // tonemap.frag. copies: smaller and smaller copies of the picture (R.bloom); glow: their sum from the second one on; core: share of the first one; drops, near: 0 = nothing there; motion, shutter: motion blur, 0 = off
 struct PushTaa { uint hdr, old, dst, seen, seen_old, seen_dst, motion, motion_old, motion_dst, small, small_old, small_dst, mean_old, mean_dst, ratio, ratio_dst, light, light_dst, fresh, first; };      // the steps of the anti-aliasing (taa_small, taa_light, taa_look, taa): slots for reading, *_dst for writing; first = 1: there is no history

@@ -22,7 +22,7 @@ static Enemy* place(Sim& s, E t, vec3 pos, f32 yaw, WeaponId gun, f32 hp, f32 ar
 Enemy* ai_spawn(Sim& s, E t, vec3 pos, f32 yaw, int wave, bool rope) {
     if (rope) if (const RayHit under = s.world.ray(pos + vec3{0, .4f, 0}, {0, -1, 0}, 1.4f, COL_BLOCKS_MOVE); under.hit) pos.y = under.pos.y + 7.f;
     if (rope && falls_on(s) && s.nav) { const vec3 to = rope_foot(s, pos); pos.x = to.x; pos.z = to.z; }      // nothing but air under the rope: it hangs beside the hole
-    const EnemyDef& d = edef(t); const f32 scale = enemy_hp_scale(wave, std::max(1, player_count(s))); Enemy* e = place(s, t, pos, yaw, d.gun, d.hp * scale, d.armor * std::sqrt(scale)); if (!e) return nullptr;
+    const EnemyDef& d = edef(t); const f32 scale = enemy_hp_scale(t, wave, std::max(1, player_count(s))); Enemy* e = place(s, t, pos, yaw, d.gun, d.hp * scale, d.armor * std::sqrt(scale)); if (!e) return nullptr;
     if (rope) { const RayHit h = s.world.ray(pos - vec3{0, .1f, 0}, {0, -1, 0}, 30.f, COL_BLOCKS_MOVE); const f32 floor = h.hit ? h.pos.y : pos.y - 6.f; e->rope_y = std::max(.5f, pos.y - floor - d.height); e->pos.y = floor; e->state = EState::Rappel; s.ai->minds[e - s.enemies].body.pos = e->pos; }
     if (t == E::Riot) e->flags |= EF_SHIELD_UP;
     if (t == E::Drone) { e->hp = e->hp_max = 1; e->armor = 0; }     // a toy with a gun: whatever touches it brings it down, in every wave
@@ -31,6 +31,10 @@ Enemy* ai_spawn(Sim& s, E t, vec3 pos, f32 yaw, int wave, bool rope) {
 void make_maniac(Sim& s, Enemy& e) { e.flags |= EF_BOMB; e.gun = WeaponId::None; e.armor = 0; e.hp = e.hp_max = MANIAC_HP * enemy_hp_scale(std::max(1, s.wave.number), std::max(1, player_count(s))); }      // out of a looter
 Enemy* ai_spawn_ally(Sim& s, E t, vec3 pos, int owner, WeaponId gun) { Enemy* e = place(s, t, pos + vec3{0, t == E::Drone ? 2.4f : 0.f, 0}, 0, gun == WeaponId::None ? edef(t).gun : gun, t == E::Drone ? DRONE_HP : t == E::RoboDog ? DOG_HP : edef(t).hp, t == E::RoboDog ? DOG_ARMOR : 0.f); if (e) { e->team = TEAM_PLAYERS; e->owner = (i8)owner; } return e; }
 
+// He lies on the floor: what he carried slides away from him, and out comes the pistol that everybody has in his belt. A man who runs at us with a bomb keeps nothing but that.
+static void draws_pistol(Sim& s, Enemy& e, Mind& m) {
+    e.flags &= (u8)~EF_LAME; drop_carried(s, e); e.flags |= EF_LAME; if (!rushes(e)) e.gun = WeaponId::StockingStuffer; m.mag = std::max(1, wdef(e.gun).mag); m.burst = 0; m.rest = .5f; m.job = Job::Hunt; m.door = -1; m.flanks = false; m.path.clear(); m.path_t = 0;
+}
 void ai_on_hurt(Sim& s, Enemy& e, int pid, f32 damage) {
     if (!s.ai || !e.hostile()) return;
     Mind& m = s.ai->minds[enemy_index(s, e)]; if (m.id != e.id) return;
@@ -40,10 +44,10 @@ void ai_on_hurt(Sim& s, Enemy& e, int pid, f32 damage) {
         m.see_t = std::max(m.see_t, d.reaction_s * .5f);
     }
     if (m.voice_t <= 0 && human(e.type) && s.rng.chance(.4f)) { m.voice_t = 1.5f; s.emit({Ev::EnemyVoice, (i16)e.id, (i16)Voice::Pain, 0, eye_of(e)}); }
-    const bool can = e.state == EState::Move || e.state == EState::Aim || e.state == EState::Fire || e.state == EState::Idle || e.state == EState::Reload || e.state == EState::Cover || e.state == EState::Throw, giant = e.type == E::Heavy || e.type == E::Juggernaut, leg = e.hit_part == HIT_LEG && human(e.type) && damage >= e.hp_max * .12f,
+    const bool can = lame(e) ? false : e.state == EState::Move || e.state == EState::Aim || e.state == EState::Fire || e.state == EState::Idle || e.state == EState::Reload || e.state == EState::Cover || e.state == EState::Throw, giant = e.type == E::Heavy || e.type == E::Juggernaut, leg = e.hit_part == HIT_LEG && human(e.type) && (giant ? damage >= e.hp_max * .12f : (m.leg_sum += damage) >= e.hp_max * LAME_SHARE),
         much = (e.type == E::Juggernaut && m.hurt_sum > e.hp_max * .10f) || (e.type == E::Heavy && m.hurt_sum > e.hp_max * .34f);
-    // A leg gives way: he goes down on his hands, struggles, and gets up again. The two giants only stumble. Not twice in a row, or nobody would ever get up.
-    if (can && leg && !giant && m.fall_t <= 0) { if (e.state == EState::Throw) m.throw_t = -1; e.state = EState::Fallen; e.state_t = 0; m.fall_t = FALL_S + 3.f; m.stagger_t = FALL_S + .5f; drop_aim(e, m); flag(e, EF_SHIELD_UP, false); flag(e, EF_CROUCH, false); return; }
+    // A leg gives way: he goes down and never gets up again (EF_LAME). From the floor he goes on shooting, see cripple(). The two giants only stumble.
+    if (can && leg && !giant) { m.throw_t = -1; e.state = EState::Fallen; e.state_t = 0; m.bleed = 0; flag(e, EF_LAME, true); drop_aim(e, m); flag(e, EF_SHIELD_UP, false); flag(e, EF_CROUCH, false); return; }
     if (can && m.stagger_t <= 0 && (damage * (rushes(e) ? MANIAC_FIRM : d.stagger) > 40.f || much || (leg && giant))) { if (e.state == EState::Throw) m.throw_t = -1; set(e, EState::Stagger); e.state_t = 0; m.stagger_len = much ? .85f : .38f; m.stagger_t = much ? 6.f : 1.4f; if (much) m.hurt_sum = 0; drop_aim(e, m); }
 }
 
@@ -92,7 +96,7 @@ void ai_tick(Sim& s, f32 dt) {
     for (int k = 0; k < MAX_ENEMIES; k++) {
         const int i = (k + w.first) % MAX_ENEMIES; Enemy& e = s.enemies[i]; Mind& m = w.minds[i]; if (!e.alive() || e.state == EState::Knocked || is_vehicle(e.type) || e.type == E::Sentry) continue;      // vehicles and sentry guns think in vehicles.cpp
         if (m.id != e.id) { m = Mind{}; m.id = e.id; m.body.pos = e.pos; m.body.radius = body_radius(e.type); m.body.height = edef(e.type).height; m.mark = e.pos; m.known = e.pos; }
-        e.state_t += dt; m.voice_t -= dt; m.stagger_t -= dt; m.fall_t -= dt; m.think_t -= dt; m.rest -= dt; m.shot_t -= dt; m.odd_t -= dt; m.corner_t -= dt; m.startle -= dt; m.press = std::max(0.f, m.press - .5f * dt); m.hurt_t += dt; m.hurt_sum = std::max(0.f, m.hurt_sum - e.hp_max * .06f * dt); if (m.sees) { m.see_t += dt; m.vain += dt; m.blind_t = 0; } else { m.blind_t += dt; if (m.blind_t > 6.f) m.vain = 0; }
+        e.state_t += dt; m.voice_t -= dt; m.stagger_t -= dt; m.think_t -= dt; m.rest -= dt; m.shot_t -= dt; m.odd_t -= dt; m.corner_t -= dt; m.startle -= dt; m.press = std::max(0.f, m.press - .5f * dt); m.hurt_t += dt; m.hurt_sum = std::max(0.f, m.hurt_sum - e.hp_max * .06f * dt); if (m.sees) { m.see_t += dt; m.vain += dt; m.blind_t = 0; } else { m.blind_t += dt; if (m.blind_t > 6.f) m.vain = 0; }
         if (m.slot >= 0 && m.burst <= 0 && (m.slot_t -= dt) <= 0) m.slot = -1;
         if (e.state == EState::Booting) { e.vel = {}; continue; }
         if (m.mag <= 0 && m.armor0 < 0) { m.mag = std::max(1, wdef(e.gun).mag); m.armor0 = std::max(1.f, e.armor); if (e.door >= 0 && s.map && s.map->has_field()) { m.door = e.door; m.job = Job::Come; team_up(t, e, m); } m.was_out = outdoors(s, e.pos); }         // first tick: gun and door come from the rules
@@ -107,7 +111,8 @@ void ai_tick(Sim& s, f32 dt) {
         if (e.state == EState::Stagger && e.state_t < 0) { m.stagger_len = .38f - e.state_t; e.state_t = 0; }       // a cart ran into him (objects.cpp): that takes him longer. Everybody else counts the age of a state from 0
         if (e.state == EState::Stagger || e.state == EState::Fallen) drop_aim(e, m);           // whoever was thrown off his balance has to bring his gun up again
         if (e.state == EState::Stagger) { walk(t, e, m, {}, 0); if (e.state_t > m.stagger_len) { set(e, EState::Move); m.stagger_len = .38f; } continue; }
-        if (e.state == EState::Fallen) { walk(t, e, m, {}, 0); if (e.state_t > FALL_S) set(e, EState::Move); continue; }
+        if (e.state == EState::Fallen) { walk(t, e, m, {}, 0); if (e.state_t > LAME_AT_S) { leave_spot(t, m); draws_pistol(s, e, m); set(e, EState::Move); } continue; }
+        if (lame(e) && (m.bleed += dt * (last_ones(t) ? 2.5f : 1.f)) > LAME_S) { hurt_enemy(s, e, 1e6f, HIT_BODY, enemy_center(e), {0, -1, 0}, m.hurt_by, WeaponId::None, Hurt::Bullet, true); continue; }      // whoever shot his leg away gets the kill
         if (e.team == TEAM_PLAYERS) { ally(t, e, m); continue; }
         if (m.who < 0 && !(dives(e) && e.state == EState::Leap)) { set(e, EState::Idle); drop_aim(e, m); if (e.type != E::Drone) walk(t, e, m, {}, 0); else e.vel = damp(e.vel, vec3{}, 3.f, dt); continue; }
         if (e.type == E::Drone) { drone(t, e, m); continue; }

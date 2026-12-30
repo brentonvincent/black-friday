@@ -16,7 +16,7 @@ constexpr int bits_for(u32 last) { int n = 0; while (n < 32 && (last >> n)) n++;
 
 enum WorldCol { W_PHASE, W_NUMBER, W_TIMER, W_BEGAN, W_SPAWN, W_ALIVE, W_KILLED, W_TOTAL, W_DARK, W_DARK_AT, W_SALE, W_SALE_NEXT, W_STAY, W_LEAVE, W_OVER, W_IN_STORE, W_SCAN, W_RAIN, W_SKY0, W_SKY1, W_PANE0, W_PANE1, W_PANE2, W_PANE3, W_PAUSED, W_BACK_IN, W_GUESTS_PAUSE, W_DOWN, W_TWO, W_CAPS, W_COLS };            // W_PANE*: windows that have burst, one bit each in the order of the glass boxes in the map
 enum PlayerCol {
-    P_ACTIVE, P_CONNECTED, P_SKIN, P_NAME, P_NAME_END = P_NAME + 5, P_HEALTH, P_PLATE, P_SHIELD, P_BLEED, P_REDEEM, P_REVIVE, P_HURT, P_PROTECT, P_DRINK,                        // P_NAME: six columns of four letters
+    P_ACTIVE, P_CONNECTED, P_SKIN, P_NAME, P_NAME_END = P_NAME + 5, P_HEALTH, P_PLATE, P_SHIELD, P_BLEED, P_REDEEM, P_FALLS, P_REVIVE, P_HURT, P_PROTECT, P_DRINK,                        // P_NAME: six columns of four letters
     P_MONEY, P_EARNED, P_KILLS, P_HEADS, P_DOWNS, P_REVIVES, P_MEDKITS, P_WIND, P_FRAGS, P_CLAYS, P_SENTRIES, P_SMOKES, P_CALL0, P_CALL1, P_CART, P_READY,
     P_GUN0, P_TIER0, P_PARTS0, P_MAG0, P_SPARE0, P_GUN1, P_TIER1, P_PARTS1, P_MAG1, P_SPARE1,
     P_LOADOUT, P_SPAWN, P_BASE, P_PUT_X, P_PUT_Y, P_PUT_Z, P_PUT_YAW,                        // only in a player's own row: what the host changed, see OwnNote

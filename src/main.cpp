@@ -17,7 +17,7 @@
 using namespace bf;
 namespace bf { extern const char fallback_viewmodel[] __attribute__((weak)), fallback_characters[] __attribute__((weak)), fallback_fx[] __attribute__((weak)), fallback_soundscape[] __attribute__((weak)); }
 namespace {
-constexpr const char* VERSION = "2.0";
+constexpr const char* VERSION = "2.1";
 constexpr const char* USAGE = R"(Black Friday
 
   blackfriday [options]
@@ -38,7 +38,7 @@ Play
 
 Development (never opens a window, plays no sound)
   --headless               needed for everything below
-  --map store              which map: store, carrier or test
+  --map store              which map: store or test
   --shot out.png           take a picture; a folder name together with several markers
   --marker hero            camera spot of the map: one name, a,b,c or all
   --cam x,y,z,yaw,pitch[,fov]   free camera, degrees
@@ -83,7 +83,7 @@ bool set_value(App& a, const std::string& key, const std::string& v, std::string
     else {
         video = false; if (key == "sens") num(.05f, 10, c.sens); else if (key == "ads_sens") num(.05f, 3, c.ads_sens); else if (key == "invert_y") flag(c.invert_y); else if (key == "hold_ads") flag(c.hold_ads); else if (key == "hold_crouch") flag(c.hold_crouch); else if (key == "auto_light") flag(c.auto_light); else if (key == "hud_style") { int i = v == "full" ? HUD_FULL : v == "calm" ? 0 : word_index(v, {"corners", "line", "gun", "crosshair", "tags", "corner", "everything"}); ok = i >= 0; if (ok) c.hud_style = (u8)i; } else if (key == "hud_scale") num(.6f, 1.6f, c.hud_scale);
         else if (key == "hints") { const int i = v == "on" ? 1 : word_index(v, {"off", "help", "always"}); ok = i >= 0; if (ok) c.show_hints = (u8)i; } else if (key == "show_fps") flag(c.show_fps); else if (key == "subtitles") flag(c.subtitles); else if (key == "crosshair") num(0, 8, c.crosshair); else if (key == "master") num(0, 1, c.master); else if (key == "music") num(0, 1, c.music); else if (key == "sfx") num(0, 1, c.sfx); else if (key == "name") session_rename(a.ses, c.player_name = v);
-        else if (key == "aim_twice") flag(c.aim_twice); else if (key == "hold_sprint") flag(c.hold_sprint); else if (key == "two_kills") flag(c.two_kills); else if (key == "down_time") num(0, 240, c.down_pick); else if (key == "drone_time") num(0, 15, c.helper[0].minutes); else if (key == "drone_tough") num(0, 3, c.helper[0].tough); else if (key == "drone_power") num(0, 3, c.helper[0].power); else if (key == "dog_time") num(0, 15, c.helper[1].minutes); else if (key == "dog_tough") num(0, 3, c.helper[1].tough); else if (key == "dog_power") num(0, 3, c.helper[1].power); else if (key == "drone_aim") num(0, 3, c.helper[0].aim); else if (key == "dog_aim") num(0, 3, c.helper[1].aim); else if (key == "sentry_tough") num(0, 3, c.helper[2].tough); else if (key == "sentry_aim") num(0, 3, c.helper[2].aim); else if (key == "sentry_power") num(0, 3, c.helper[2].power); else if (key == "most_turrets") num(1, CAP_MOST[0], c.caps.n[0]); else if (key == "most_drones") num(1, CAP_MOST[1], c.caps.n[1]); else if (key == "most_dogs") num(1, CAP_MOST[2], c.caps.n[2]); else if (key == "most_grenades") num(1, CAP_MOST[3], c.caps.n[3]); else if (key == "most_smokes") num(1, CAP_MOST[4], c.caps.n[4]); else if (key == "most_claymores") num(1, CAP_MOST[5], c.caps.n[5]); else if (key == "hud_info") num(0, 1, c.hud_info); else if (key == "pad") flag(c.pad); else if (key == "pad_sens") num(.1f, 4, c.pad_sens); else if (key == "pad_sens_up") num(.1f, 4, c.pad_sens_up); else if (key == "pad_ads") num(.1f, 3, c.pad_ads); else if (key == "pad_dead") num(0, .5f, c.pad_dead); else if (key == "pad_rumble") num(0, 1, c.pad_rumble); else if (key == "pad_invert") flag(c.pad_invert); else if (key == "pad_swap") flag(c.pad_swap); else if (key == "pad_layout") { int i = 0; num(0, (int)pad_layouts().size() - 1, i); if (ok) pad_layout_set(c, i); } else if (key == "pad_help") { const int i = word_index(v, {"off", "light", "strong"}); ok = i >= 0; if (ok) c.pad_help = (u8)i; }
+        else if (key == "aim_twice") flag(c.aim_twice); else if (key == "hold_sprint") flag(c.hold_sprint); else if (key == "map_range") num(0, 2, c.map_range); else if (key == "two_kills") flag(c.two_kills); else if (key == "start_wave") num(1, 9999, c.start_wave); else if (key == "best_wave") num(0, 9999, c.best_wave); else if (key == "down_time") num(0, 240, c.down_pick); else if (key == "drone_time") num(0, 15, c.helper[0].minutes); else if (key == "drone_tough") num(0, 3, c.helper[0].tough); else if (key == "drone_power") num(0, 3, c.helper[0].power); else if (key == "dog_time") num(0, 15, c.helper[1].minutes); else if (key == "dog_tough") num(0, 3, c.helper[1].tough); else if (key == "dog_power") num(0, 3, c.helper[1].power); else if (key == "drone_aim") num(0, 3, c.helper[0].aim); else if (key == "dog_aim") num(0, 3, c.helper[1].aim); else if (key == "sentry_tough") num(0, 3, c.helper[2].tough); else if (key == "sentry_aim") num(0, 3, c.helper[2].aim); else if (key == "sentry_power") num(0, 3, c.helper[2].power); else if (key == "most_turrets") num(1, CAP_MOST[0], c.caps.n[0]); else if (key == "most_drones") num(1, CAP_MOST[1], c.caps.n[1]); else if (key == "most_dogs") num(1, CAP_MOST[2], c.caps.n[2]); else if (key == "most_grenades") num(1, CAP_MOST[3], c.caps.n[3]); else if (key == "most_smokes") num(1, CAP_MOST[4], c.caps.n[4]); else if (key == "most_claymores") num(1, CAP_MOST[5], c.caps.n[5]); else if (key == "hud_info") num(0, 1, c.hud_info); else if (key == "pad") flag(c.pad); else if (key == "pad_sens") num(.1f, 4, c.pad_sens); else if (key == "pad_sens_up") num(.1f, 4, c.pad_sens_up); else if (key == "pad_ads") num(.1f, 3, c.pad_ads); else if (key == "pad_dead") num(0, .5f, c.pad_dead); else if (key == "pad_rumble") num(0, 1, c.pad_rumble); else if (key == "pad_invert") flag(c.pad_invert); else if (key == "pad_swap") flag(c.pad_swap); else if (key == "pad_layout") { int i = 0; num(0, (int)pad_layouts().size() - 1, i); if (ok) pad_layout_set(c, i); } else if (key == "pad_help") { const int i = word_index(v, {"off", "light", "strong"}); ok = i >= 0; if (ok) c.pad_help = (u8)i; }
         else if (key == "radio") flag(c.radio); else if (key == "radio_open") flag(c.radio_open); else if (key == "radio_volume") num(0, 1.5f, c.radio_volume); else if (key == "mic_gain") num(.25f, 4, c.mic_gain); else if (key == "mic") c.mic = v;
         else if (key == "news") { if (!a.opt.headless) { why = "for scripts only"; return false; } c.news = v; ui_env().version = NEWS_VERSION; }      // the main menu as it looks after an update from that version
         else if (key == "pretend") { if (!a.opt.headless) { why = "a made-up microphone is for scripts only"; return false; } voice_ears(false); voice_start(voice_pretend(v), net_voice); a.talk_ready = true; }          // never a real one: scripts have no way to it
@@ -131,7 +131,8 @@ bool pick_map(App& a, const std::string& id) {             // the player has cho
     if (a.map.name.empty()) load_map(a, "store");
     menu_open(a.menu, Screen::Main); ui_env().error = !c || !map_here(*c) ? std::string("This map is not on this computer.") : "The files of " + c->name + " are damaged."; return false;
 }
-bool start_solo(App& a, u64 seed) { if (!session_solo(a.ses, a.map, a.cfg.player_name, seed)) return false; session_start_match(a.ses); enter_match(a); return true; }
+void start_match(App& a) { if (a.ses.mode != SessionMode::Client) a.ses.sim.first_wave = start_chosen(a.cfg, a.map.name); session_start_match(a.ses); }      // with the wave this player has chosen
+bool start_solo(App& a, u64 seed) { if (!session_solo(a.ses, a.map, a.cfg.player_name, seed)) return false; start_match(a); enter_match(a); return true; }
 void apply_settings(App& a) {
     const GfxSettings &g = a.cfg.gfx, &o = a.live; bool window = g.width != o.width || g.height != o.height || g.fullscreen != o.fullscreen;
     if (!a.opt.headless) { if (window) plat_set_window(g.width, g.height, g.fullscreen, a.opt.monitor); settings_save(a.cfg); }
@@ -144,7 +145,7 @@ void menu_action(App& a, const MenuResult& r) {
     auto online = [&](bool ok) { a.here = false; a.was = a.ses.mode; /* it can be over again before the next frame, and the reason must not get lost */ ui_env().no_retry = false; ui_env().error = ok ? std::string{} : why_over(a, a.ses.error); return ok; };       // while a joined game is on the way the Join screen stays and shows how it goes; follow_session() does the rest
     switch (r.act) {
         case MenuAct::None: break;
-        case MenuAct::Retry: if (a.ses.mode == SessionMode::Host) { session_start_match(a.ses); break; } start_solo(a, a.opt.seed); break;                      // alone in his own room: the room stays open
+        case MenuAct::Retry: if (a.ses.mode == SessionMode::Host) { start_match(a); break; } start_solo(a, a.opt.seed); break;                      // alone in his own room: the room stays open
         case MenuAct::Solo: if (pick_map(a, r.map)) start_solo(a, a.opt.seed); break;
         case MenuAct::SetMap: if (const MapCard* c = card_by_id(r.map); c && map_here(*c)) change_map(a, *c); break;
         case MenuAct::HostRoom: if (pick_map(a, r.map) && online(session_host(a.ses, a.map, net_config(a), r.room, a.opt.seed))) menu_open(a.menu, Screen::Lobby); break;
@@ -152,7 +153,7 @@ void menu_action(App& a, const MenuResult& r) {
         case MenuAct::JoinListed: online(session_join(a.ses, a.map, net_config(a), r.id, r.text)); break;
         case MenuAct::JoinAddress: online(session_join_address(a.ses, a.map, net_config(a), r.text, r.room.password)); break;
         case MenuAct::KickPlayer: session_kick(a.ses, r.player); break;
-        case MenuAct::StartMatch: session_start_match(a.ses); break;
+        case MenuAct::StartMatch: start_match(a); break;
         case MenuAct::Resume: if (menu_screen(a.menu) == Screen::Victory) { Request q; q.kind = Request::Ready; q.arg = 1; session_request(a.ses, q); } menu_open(a.menu, Screen::None); break;
         case MenuAct::Leave: if (const Screen at = menu_screen(a.menu); at == Screen::Join || at == Screen::Host) { session_leave(a.ses); a.was = SessionMode::None; break; }        // Cancel while we are still on the way
             if (a.playing && menu_screen(a.menu) == Screen::Victory && !a.ses.sim.wave.over) { Request q; q.kind = Request::Ready; q.arg = 2; session_request(a.ses, q); menu_open(a.menu, Screen::None); } else to_menu(a, Screen::Main); break;
@@ -171,7 +172,7 @@ bool go_back(App& a) {
     menu_open(a.menu, Screen::Join); a.fade = 0; if (!back.trouble.empty()) { ui_env().error = back.trouble; ui_env().no_retry = true; return true; }
     MenuResult r; r.act = back.at.empty() ? MenuAct::JoinRoom : MenuAct::JoinAddress; r.room = back.room; r.text = back.at; menu_action(a, r); return true;
 }
-const char* screen_name(Screen s) { static const char* N[] = {"title", "main", "join", "lobby", "settings", "loading", "pause", "gameover", "victory", "none", "weeklyad", "host", "maps"}; return N[(int)s]; }
+const char* screen_name(Screen s) { static const char* N[] = {"title", "main", "join", "lobby", "settings", "loading", "pause", "gameover", "victory", "none", "weeklyad", "host", "maps", "start"}; return N[(int)s]; }
 
 // ---- one event, shown everywhere ----
 void present(App& a, const SimEvent& e) {
@@ -225,13 +226,13 @@ void follow_map(App& a) {
     if (!card) why = "This room plays a map that this version of the game does not know.";
     else if (map_here(*card)) { if (change_map(a, *card)) return; why = "The files of " + card->name + " are damaged."; }
     else if (!card->pack_bytes) why = "This room plays " + card->name + ". Your copy of the game does not have this map. Get the whole game once more.";
-    else if (from.room.open_to_all || from.room.password.empty()) why = "This room plays " + card->name + ". You do not have this map yet. A friend can give it to you in a room with a password.";
+    else if (!from.room.open_to_all && from.room.password.empty()) why = "This room plays " + card->name + ". You do not have this map yet. Join with the name and the password of the room to get it.";
     else { outside(a); return map_look(net_config(a), from, *card); }
     session_leave(a.ses); a.was = SessionMode::None; a.here = false; if (a.map.name.empty()) load_map(a, "store"); to_menu(a, Screen::Join); ui_env().error = why; ui_env().no_retry = true;
 }
-// A newer version of the game: handing ours on while we have a private room, and getting one from a host (src/session/update.h).
+// A newer version of the game: handing ours on while we have a room, and getting one from a host (src/session/update.h).
 void follow_update(App& a) {
-    update_offer(a.ses.mode == SessionMode::Host && !ui_env().room.name.empty() && !ui_env().room.open_to_all); const UpdateView& v = update_frame(); const MapView& m = map_frame(); UiUpdate& u = ui_env().update; u.on = v.step != UpdateStep::None || m.step != MapStep::None; if (!u.on) return;
+    update_offer(a.ses.mode == SessionMode::Host && !ui_env().room.name.empty()); const UpdateView& v = update_frame(); const MapView& m = map_frame(); UiUpdate& u = ui_env().update; u.on = v.step != UpdateStep::None || m.step != MapStep::None; if (!u.on) return;
     UpdateText t = v.step != UpdateStep::None ? update_text(v) : map_text(m); u = {true, std::move(t.title), std::move(t.text), std::move(t.line), t.bar, t.busy, t.warn, t.yes, t.no};
     if (v.step == UpdateStep::Ready && v.since > 1.2 && !a.opt.headless) a.restart = a.quit = true;                       // long enough to be read. run_window() does the rest
 }
@@ -263,7 +264,7 @@ struct RealMic final : MicSource {                          // the only way from
 
 // The controller: whether he uses it, and what the interface shows about it. The switch in the settings is all there is to it, on this frame already.
 void follow_pad(App& a, bool hands, f32 dt) {
-    PadState& p = a.in.pad; p.on = a.cfg.pad; UiEnv& e = ui_env(); e.pad_found = p.found; e.pad = p.found && p.on && p.last; e.pad_kind = p.kind; e.pad_name = p.name; e.pad_left = p.left; e.pad_right = p.right; e.pad_lt = p.lt; e.pad_rt = p.rt; e.pad_battery = p.battery;
+    PadState& p = a.in.pad; p.on = a.cfg.pad; UiEnv& e = ui_env(); e.pad_found = p.found; e.pad = p.found && p.on && p.last; e.pad_kind = p.kind; e.pad_name = p.name; e.pad_left = p.left; e.pad_right = p.right; e.pad_lt = p.lt; e.pad_rt = p.rt; e.pad_battery = p.battery; e.pad_backs = p.backs;
     e.pad_down = 0; for (int i = 0; i < CODE_PAD_END - CODE_PAD; i++) if (a.in.held(CODE_PAD + i)) e.pad_down |= 1ull << i;
     if (std::exchange(a.had_pad, p.found) && !p.found && p.on && a.playing && menu_screen(a.menu) == Screen::None) hud_say(a.hud, "Controller lost. Keyboard and mouse work.");      // in the menus they say it themselves
     controls_begin(a.ctl, a.in, a.cfg, a.ses.sim, a.ses.me, hands, dt); if (a.opt.headless) return;
@@ -306,6 +307,7 @@ void app_frame(App& a, f32 dt, bool draw) {
     if (a.ses.me != me) return app_frame(a, 0, draw);       // a joined game has told us our place, or it is over: once more through the right eyes
     if (a.playing && a.rain >= 0) s.rain = a.rain;
     if (a.playing && !a.fixed_cam) {                        // the big moments open their own screen once
+        if (s.wave.phase == Phase::Fight && s.wave.number > 1 && best_reached(a.cfg, a.map.name, s.wave.number) && !a.opt.headless) settings_save(a.cfg);      // at once, not only when the match is over: whoever leaves through the menu has got there all the same
         if (s.wave.over && !a.saw_end) { a.saw_end = true; best_reached(a.cfg, a.map.name, s.wave.number); if (!a.opt.headless) settings_save(a.cfg); shop_close(a.shop); menu_open(a.menu, s.wave.phase == Phase::Defeat ? Screen::GameOver : Screen::Victory); }
         else if (s.wave.phase == Phase::Victory && !a.saw_win) { a.saw_win = true; best_reached(a.cfg, a.map.name, s.wave.number); shop_close(a.shop); menu_open(a.menu, Screen::Victory); }
         else if (s.wave.phase == Phase::Prep && a.saw_win) { a.saw_win = false; if (menu_screen(a.menu) == Screen::Victory) menu_open(a.menu, Screen::None); }
@@ -410,13 +412,13 @@ HarnessHost harness_host(App& a) {
         const f64 now = time_now(), dt = std::min(now - from, .2); a.real_at = now; app_frame(a, (f32)dt, picture); a.owed += dt * 60; const int n = (int)a.owed; a.owed -= n; return n; };
     h.save = [](const std::string& f) { std::error_code e; std::filesystem::path p(f); if (p.has_parent_path()) std::filesystem::create_directories(p.parent_path(), e); return gfx_save_png(f.c_str()); };
     h.camera = [&a](const vec3* p, f32 yaw, f32 pitch, f32 fov) { a.fixed_cam = p != nullptr; a.cut = true; if (p) { a.cam_pos = *p; a.cam_rot = quat_yaw_pitch_roll(yaw * DEG, pitch * DEG, 0); a.cam_fov = fov * DEG; } };
-    h.start = [&a] { session_start_match(a.ses); if (a.ses.in_match && !a.playing) enter_match(a); };
+    h.start = [&a] { start_match(a); if (a.ses.in_match && !a.playing) enter_match(a); };
     // Rooms: exactly what the buttons in the menu do.
     h.host = [&a](const NetRoom& r) { a.fade = 0; MenuResult q; q.act = MenuAct::HostRoom; q.room = r; menu_action(a, q); if (a.ses.mode != SessionMode::Host) LOGE("%s", a.ses.error.c_str()); return a.ses.mode == SessionMode::Host; };
     h.join = [&a](const NetRoom& r, const std::string& how) {
         MenuResult q; q.act = MenuAct::JoinRoom; q.room = r; if (how == "address") { q.act = MenuAct::JoinAddress; q.text = r.name; }
         if (how == "listed") { q.act = MenuAct::None; for (const NetRoomInfo& i : ui_env().rooms) if (q.act == MenuAct::None && same_word(i.name, r.name)) { q.act = MenuAct::JoinListed; q.id = i.id; q.text = r.password; } if (q.act == MenuAct::None) return false; }
-        a.fade = 0; if (menu_screen(a.menu) != Screen::Join) menu_open(a.menu, Screen::Join); if (how == "listed") ui_env().error.clear(); menu_action(a, q); return a.ses.mode == SessionMode::Client || (how == "listed" && !ui_env().error.empty()); };       // the second: a click on a room of another version answers at once
+        a.fade = 0; if (menu_screen(a.menu) != Screen::Join) menu_open(a.menu, Screen::Join); if (how == "listed") ui_env().error.clear(); menu_action(a, q); return a.ses.mode == SessionMode::Client || (how == "listed" && (!ui_env().error.empty() || net_other().yes)); };       // the second: a click on a room of another version answers at once, with a sentence or, since 2.1, with a question
     h.kick = [&a](int slot) { MenuResult q; q.act = MenuAct::KickPlayer; q.player = slot; menu_action(a, q); };
     h.leave = [&a] { to_menu(a, Screen::Main); a.fade = 0; ui_env().error.clear(); };
     h.update = [&a](const std::string& what, const std::string& next, std::string& why) {                                      // the buttons of the card, the restart that run_window() does by itself, and the way back after it
@@ -444,7 +446,7 @@ HarnessHost harness_host(App& a) {
     h.guest = [&a] { return a.ses.mode == SessionMode::Client; }; h.find_rooms = [&a](bool on) { a.find_rooms = on; };
     h.menu = [&a](const std::string& name) {
         if (name == "boot") { to_menu(a, Screen::Loading); set_stage(a, "loading"); menu_progress(a.menu, -1, ""); a.fade = 0; return true; }      // what the photos of src/gfx/boot.cpp show
-        for (int i = 0; i <= (int)Screen::Maps; i++) if (name == screen_name((Screen)i)) { Screen s = (Screen)i; bool over_match = s == Screen::Pause || s == Screen::GameOver || s == Screen::Victory || s == Screen::None || s == Screen::Settings; if (!over_match) { to_menu(a, s); set_stage(a, s == Screen::Loading ? "loading" : "title"); if (s == Screen::Loading) menu_progress(a.menu, .62f, "Loading the store"); } else menu_open(a.menu, s); a.fade = 0; return true; }
+        for (int i = 0; i <= (int)Screen::Start; i++) if (name == screen_name((Screen)i)) { Screen s = (Screen)i; bool over_match = s == Screen::Pause || s == Screen::GameOver || s == Screen::Victory || s == Screen::None || s == Screen::Settings; if (!over_match) { to_menu(a, s); set_stage(a, s == Screen::Loading ? "loading" : "title"); if (s == Screen::Loading) menu_progress(a.menu, .62f, "Loading the store"); } else menu_open(a.menu, s); a.fade = 0; return true; }
         return false; };
     return h;
 }

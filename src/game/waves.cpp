@@ -163,7 +163,7 @@ void fight_tick(Sim& s, f32 dt) {
     if ((v.clear_t += dt) < 1.f) return;
     const bool shift_won = w.number % WAVES_PER_SHIFT == 0; const int bonus = v.def.clear_bonus; for (int i = 0; i < SIM_PLAYERS; i++) if (s.players[i].active) sim_money(s, i, bonus, (int)(shift_won ? Pay::ShiftBonus : Pay::WaveBonus));
     s.emit({Ev::WaveClear, (i16)w.number, (i16)shift_won, (u32)bonus}); const bool cut = sim_power_cut(s); w.blackout = false; w.blackout_t = 0; if (cut) for (int c = 0; c < CIRCUITS; c++) power_on(s, c, -1);      // the break belongs to the players: every panel works again
-    if (!shift_won) { announce(s, Line::WaveClear); const bool dark = v.def.blackout && std::any_of(std::begin(s.circuits), std::end(s.circuits), [](const Circuit& c) { return c.state != CircuitState::On; }); waves_begin_prep(s, w.number + 1, PREP_S + (dark ? PREP_DARK_S : 0.f)); return; }
+    if (!shift_won) { announce(s, Line::WaveClear); const bool dark = v.def.blackout && std::any_of(std::begin(s.circuits), std::end(s.circuits), [](const Circuit& c) { return c.state != CircuitState::On; }); waves_begin_prep(s, w.number + 1, (w.number < EARLY_WAVES ? PREP_EARLY_S : PREP_S) + (dark ? PREP_DARK_S : 0.f)); return; }
     announce(s, Line::Victory); w.phase = Phase::Victory; w.elapsed = 0; w.timer = VICTORY_S; w.votes_stay = w.votes_leave = 0; w.flash_sale = w.flash_sale_next; w.flash_sale_next = false; for (i8& q : v.vote) q = 0;
     everyone_up(s); objects_prep(s);
 }
@@ -256,8 +256,8 @@ bool pick_spawn(Sim& s, EnemyType t, vec3& pos, f32& yaw, int* point) {
 void waves_begin_prep(Sim& s, int number, f32 seconds) {
     SimPriv& v = pv(s); WaveState& w = s.wave; const bool after_shift = w.phase == Phase::Victory; w.phase = Phase::Prep; w.number = std::max(1, number); w.timer = seconds; w.elapsed = 0; w.to_spawn = w.alive = w.killed = w.total = 0; w.votes_stay = w.votes_leave = 0; w.blackout = false; v.hold_t = 0; v.def = wave_def(w.number, std::max(1, player_count(s)));
     if (!after_shift) { w.flash_sale = w.flash_sale_next; w.flash_sale_next = false; objects_prep(s); }      // a sale earned in the last wave of a shift lasts through both breaks
-    for (Player& p : s.players) p.ready = false;
-    everyone_up(s); if (number > 1) announce(s, Line::PrepStart);
+    for (Player& p : s.players) { p.ready = false; p.falls = 0; }
+    helpers_mend(s); everyone_up(s); if (number > 1) announce(s, Line::PrepStart);
 }
 // N held in a break: everyone ready = no more waiting. After a shift: stay or leave with the win.
 bool waves_vote(Sim& s, int pid, int arg) {

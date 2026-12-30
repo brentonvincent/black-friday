@@ -181,6 +181,10 @@ Ask ask_enemy(const Sim& s, const Enemy& e, Body& b, f32 since) {      // since:
     const Rig& r = *rig(); const Track& t = b.at; Ask k; k.pos = t.pos; k.vel = t.vel; k.face = t.yaw; k.aim = t.aim; k.pitch = t.pitch; k.gun = e.gun; k.size = b.size; k.crouch = e.flags & EF_CROUCH; k.big = e.type == EnemyType::Heavy || e.type == EnemyType::Juggernaut;
     const bool pistol = one_hand(e.gun); k.hold = e.type == EnemyType::Riot ? Hold::Shield : e.gun == WeaponId::None ? Hold::Empty : k.big ? Hold::Hip : pistol ? Hold::Pistol : Hold::Rifle; const f32 speed = std::sqrt(t.vel.x * t.vel.x + t.vel.z * t.vel.z);
     k.head = edef(e.type).height - .13f; k.head_low = edef(e.type).height * .70f - .13f;
+    if (lame(e) && e.alive() && e.state != EState::Fallen) {      // on the floor for good, like a friend who waits for help: on his side, one hand on the floor, the pistol in the other
+        const bool crawls = speed > (b.crawls ? .10f : .20f); b.crawls = crawls; k.hold = e.gun == WeaponId::None ? Hold::Empty : Hold::Pistol; k.crouch = k.ready = false; k.feed = k.work = -1; k.turn = 2.6f; k.open = 1.f;
+        clip_on(k, crawls ? DOWNED_CRAWL : DOWNED_IDLE, b.crawl, true); k.aim_keep = crawls || e.state == EState::Reload ? 0.f : 1.f; if (crawls) k.face = yaw_from_dir({t.vel.x, 0, t.vel.z}); lids(k, false); return k;
+    }
     switch (e.state) {
         case EState::Aim: case EState::Fire: k.aims = true; break;
         case EState::Move: case EState::Cover: case EState::Idle: k.aims = b.man.shot < (gun_of(e.gun).bolts ? .95f : works(e.gun) ? .68f : .55f); if (e.state == EState::Cover && !k.aims && !k.crouch && speed < .5f && k.hold == Hold::Rifle) { clip_on(k, COVER, b.man.clock); k.act_fade = .25f; } break;        // after a burst the gun stays up for a moment
@@ -318,7 +322,7 @@ void show_person(Scene& out, Body& b, const Ask& k, u32 id, u32 flags, f32 lamp,
     if (p && m.has_spare) gun_draw(out, m.spare, k.spare, k.spare_attach, id + 9, flags, 0, 0, nullptr);
     auto held = [&](const char* name, Bn bone, vec3 at, quat q) { if (const MeshId t = thing(name)) { vec3 g; quat gr; gfx_socket(t, "grip", g, gr); out.moving(t, hand(bone) * mat_trs(at, q) * mat_translate(-g), id + 2, flags); } };
     if (e) {
-        if (const MeshId shield = e->type == EnemyType::Riot && !b.let_go ? thing("shield_riot") : 0) out.moving(shield, hand(PROP_L), id + 3, flags);
+        if (const MeshId shield = e->type == EnemyType::Riot && !b.let_go && (!lame(*e) || e->state == EState::Fallen) ? thing("shield_riot") : 0) out.moving(shield, hand(PROP_L), id + 3, flags);
         if (const MeshId box = e->flags & EF_SABOTEUR ? thing("eq_toolbox") : 0) {              // in his hand, or open... beside him on the floor while he works
             vec3 g; quat gr; gfx_socket(box, "grip", g, gr); const quat turn = quat_yaw(m.root), aside = turn * quat_yaw(PI * .5f); const mat4 h = hand(HAND_L); const vec3 stands = k.pos + rotate(turn, {-.42f, 0, -.16f}), hangs = mul_point(h, FIST_L + vec3{-.004f, 0, -.014f}) - rotate(aside, g); const f32 c = b.fresh ? (k.toolbox ? 1.f : 0.f) : m.carry;
             b.lay_at = mat_trs(lerp(stands, hangs, smooth01(c)), slerp(turn * quat_yaw(.35f), aside, smooth01(c))); out.moving(box, b.lay_at, id + 3, flags);
@@ -392,7 +396,7 @@ void draw_enemy(const Sim& s, const View& v, Scene& out, int i) {
     if (wears_bomb(e) && e.state == EState::Dead) { std::erase_if(on_floor, [&](auto& f) { return f->id == e.id && f->player == -1; }); b.fallen = true; return; }      // it has gone off: nothing is left of him
     b.at.follow(s.tick, v.alpha, e.pos + vec3{0, e.rope_y, 0}, e.yaw, e.aim_yaw, e.aim_pitch, e.type != EnemyType::Drone && e.alive() && !rope && e.state != EState::Leap, e.vel, dt);
     if (b.fresh) { b.shots = e.shot_seq; b.hits = e.hit_seq; }
-    const bool shot = b.shots != e.shot_seq, hit = b.hits != e.hit_seq; b.shots = e.shot_seq; b.hits = e.hit_seq; b.crawl += dt; b.scan += dt;
+    const bool shot = b.shots != e.shot_seq, hit = b.hits != e.hit_seq; b.shots = e.shot_seq; b.hits = e.hit_seq; b.crawl += lame(e) && b.crawls ? dt * std::min(1.9f, length(b.at.vel) / .40f) : dt; b.scan += dt;
     struct Seen { bool& f; ~Seen() { f = false; } } seen{b.fresh};
     if (e.type == EnemyType::Drone || e.type == EnemyType::RoboDog || e.type == EnemyType::Dog) {
         Moving m; m.pos = b.at.pos; m.vel = b.at.vel; m.yaw = b.at.yaw; m.aim = b.at.aim; m.pitch = b.at.pitch; m.dead = dead; for (const Player& p : s.players) if (p.alive()) m.near = std::min(m.near, dist_xz(p.body.pos, e.pos));
@@ -481,7 +485,7 @@ void draw_player(const Sim& s, const View& v, Scene& out, int i) {
 bool people::shield_from_hand(const Sim& s, vec3 at, mat4& x) {
     const Rig* r = rig(); const MeshId m = thing("shield_riot"); if (!r || !m) return false;
     for (auto& f : on_floor) if (f->thing.mesh == m && f->age < 1.5f && dist_xz(f->thing.at, at) < 1.8f) { x = loose_place(f->thing); f->thing.mesh = 0; return true; }
-    for (int i = 0; i < MAX_ENEMIES; i++) if (Body* b = enemy[i].get(); b && !b->fallen && !b->let_go && b->owner == s.enemies[i].id && s.enemies[i].type == EnemyType::Riot && !s.enemies[i].alive() && !b->man.model.empty() && dist_xz(b->at.pos, at) < 1.2f) { const mat4 h = b->man.x * b->man.model[(size_t)r->b[PROP_L]]; x = mat_trs(h.pos(), quat_from_mat(h)); b->let_go = true; return true; }
+    for (int i = 0; i < MAX_ENEMIES; i++) if (Body* b = enemy[i].get(); b && !b->fallen && !b->let_go && b->owner == s.enemies[i].id && s.enemies[i].type == EnemyType::Riot && (!s.enemies[i].alive() || lame(s.enemies[i])) && !b->man.model.empty() && dist_xz(b->at.pos, at) < 1.2f) { const mat4 h = b->man.x * b->man.model[(size_t)r->b[PROP_L]]; x = mat_trs(h.pos(), quat_from_mat(h)); b->let_go = true; return true; }
     return false;
 }
 void characters_draw(const Sim& s, const View& v, Scene& out) {

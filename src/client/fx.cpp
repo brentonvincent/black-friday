@@ -71,7 +71,7 @@ constexpr struct { std::string_view sound; GunFx fx; } GUNS[] = {       // found
     {"shotgun", {.42f, .50f, .26f, 14, 1.f, 3, true}}, {"lmg", {.31f, .38f, .16f, 9, .40f, 2, false}}, {"sniper", {.46f, .60f, .22f, 15, .80f, 2, true, GLASS, 520}}, {"blaster", {.26f, .20f, .22f, 7, .10f, 0, false}}, {"bazooka", {.60f, .95f, .40f, 20, 1.f, 0, false}}, {"launcher", {.38f, .52f, .25f, 12, .8f, 0, false}},
     {"double", {.52f, .62f, .32f, 17, 1.f, 0, false, TWIN}}, {"burst", {.17f, .16f, .11f, 5, .28f, 1, false}}, {"marksman", {.38f, .46f, .18f, 12, .55f, 2, false, GLASS, 430}}, {"autoshotgun", {.36f, .42f, .22f, 11, .7f, 3, false, RAPID}}, {"minigun", {.27f, .36f, .13f, 8, .16f, 2, false}},
     {"heavypistol", {.25f, .25f, .15f, 9, .50f, 1, false}}, {"carbine", {.24f, .26f, .12f, 6.5f, .28f, 2, false}}, {"lightmg", {.30f, .36f, .15f, 8.5f, .38f, 2, false}}, {"lever", {.32f, .32f, .26f, 11, 1.f, 2, true, BLACK_POWDER}}, {"heavysniper", {.56f, .72f, .30f, 20, 1.f, 2, true, GLASS | BRAKE, 560}}, {"quietpistol", {.05f, .05f, .04f, .7f, .34f, 1, false}},
-    {"drumsmg", {.20f, .20f, .12f, 5.5f, .30f, 1, false}}, {"burstrifle", {.29f, .34f, .14f, 8, .30f, 2, false}}, {"hunting", {.38f, .50f, .19f, 13, .65f, 2, true, 0, 430}}, {"semisniper", {.44f, .56f, .22f, 15, .70f, 2, false, GLASS | BRAKE, 480}}, {"heavymg", {.44f, .54f, .23f, 14, .60f, 2, false}}};
+    {"drumsmg", {.20f, .20f, .12f, 5.5f, .30f, 1, false}}, {"burstrifle", {.29f, .34f, .14f, 8, .30f, 2, false}}, {"hunting", {.38f, .50f, .19f, 13, .65f, 2, true, 0, 430}}, {"semisniper", {.44f, .56f, .22f, 15, .70f, 2, false, GLASS | BRAKE, 480}}, {"heavymg", {.44f, .54f, .23f, 14, .60f, 2, false}}, {"raygun", {.20f, 0, .10f, 9, 0, 0, false}}};
 const GunFx& gun_fx(int id) {
     static const auto rows = [] { std::array<GunFx, (size_t)WeaponId::COUNT> r{}; for (size_t i = 0; i < r.size(); i++) for (const auto& q : GUNS) if (WEAPONS[i].sound && q.sound == WEAPONS[i].sound) r[i] = q.fx; return r; }();
     return rows[(size_t)std::clamp(id, 0, (int)WeaponId::COUNT - 1)];
@@ -79,6 +79,7 @@ const GunFx& gun_fx(int id) {
 struct Shot { bool foe = false, quiet = false; i16 who = -1; u8 gun = 0, pic = 0; f32 age = 9, turn = 0, size = 1, side = 0; vec3 pos, dir, rear; }; std::array<Shot, 32> shots; int shot_next = 0;
 // rear: the way from the muzzle to the open back end of a launcher, 0 = the gun has none. side: so far right of the middle lies the barrel that fired (Two for One)
 struct Trace { vec3 a, b; f32 age = 0, speed = 0, len = 0, width = 0; vec4 col; }; std::array<Trace, 160> traces; int trace_n = 0;
+struct Ray { vec3 a, b, dir; int who = -1; f32 age = 9; bool hits = false; }; std::array<Ray, 24> rays; int ray_next = 0; constexpr f32 RAY_S = .19f;      // the beam of the laser gun: it stands for a moment, so that one held down is a line that never stops
 struct Shell { ThrowBody body; quat rot; vec3 axis; f32 age = 0, rate = 0; u8 kind = 0; int bounces = 0; u32 key = 0; }; std::array<Shell, 56> shells; int shell_n = 0, shell_next = 0; u32 shell_key = 0;
 struct Cloud { vec3 pos; f32 t = 0, life = 0, radius = 0; bool gas = false; }; std::array<Cloud, 12> clouds; int cloud_n = 0;                                                                                  // smoke that stands, copied from Sim::smokes
 struct Pane { u32 spot = 0; int hits = 0; }; std::array<Pane, 48> panes; int pane_next = 0;                                                                                                                    // car windows that were hit
@@ -89,7 +90,7 @@ struct Last { vec3 pos, dir; f32 t = 9; int hits = 0; }; std::array<Last, SIM_PL
 struct Seen { vec3 pos; u32 what = 0; f64 t = -9; }; std::array<Seen, 24> seen; int seen_next = 0; f64 now = 0; Blows blows; Met met;
 bool twice(u32 what, vec3 pos, f64 within) { for (const Seen& q : seen) if (q.what == what && std::fabs(now - q.t) < within && length2(q.pos - pos) < .1f) return true; seen[(size_t)seen_next] = {pos, what, now}; seen_next = (seen_next + 1) % (int)seen.size(); return false; }
 struct Dent { f32 x = 0, y = 0, size = 0, turn = 0, age = 0; Spr pic = S_H_METAL; u8 frame = 0; bool glass = false; }; struct Board { std::array<Dent, 14> dents; int n = 0, next = 0; f32 left = 0; f64 seen = -9; mat4 at; }; std::array<Board, SIM_PLAYERS> boards;                    // riot shields of the players: the marks on them, how much is left, where they were drawn last
-f32 barrel[SIM_PLAYERS] = {}, since_shot[SIM_PLAYERS] = {}, wisp_t = 0, rain_t = 0, rush_t = 0, pipe_t = 0, litter_t = 0; u32 last_tick = 0; bool outside = false; f32 own_aim = 0, own_scope = 0; const CollisionWorld* world = nullptr; struct Fly { u16 id = 0; vec3 pos, tail; ProjKind kind = ProjKind::None; vec3 dir; TickTrack at; }; std::array<Fly, MAX_PROJECTILES> flies; u32 brass[SIM_PLAYERS] = {}; bool post_brass = false;
+f32 barrel[SIM_PLAYERS] = {}, since_shot[SIM_PLAYERS] = {}, wisp_t = 0, rain_t = 0, rush_t = 0, pipe_t = 0, litter_t = 0; u32 last_tick = 0; bool outside = false; f32 own_aim = 0, own_scope = 0, own_ads = 0; const CollisionWorld* world = nullptr; struct Fly { u16 id = 0; vec3 pos, tail; ProjKind kind = ProjKind::None; vec3 dir; TickTrack at; }; std::array<Fly, MAX_PROJECTILES> flies; u32 brass[SIM_PLAYERS] = {}; bool post_brass = false;
 
 struct Drip { vec3 pos; f32 wait = -1, size = 0; }; std::array<Drip, 48> drips; int drip_next = 0;                        // blood on its way down through a grating: a spot appears where it lands
 struct Bleed { vec3 spot[4]; f32 grate = 0, left = 0, next = 0; int n = 0; }; std::array<Bleed, 10> bleeds; int bleed_next = 0;      // somebody lies on a grating
@@ -108,9 +109,10 @@ f32 rests_on(const Sim& s, vec3 p, f32 size) {
 f32 falls_to(const Sim& s, vec3 p) { return under_grate(s, p).floor; }       // small things: they fall through the gratings
 bool wet_here(const Sim& s, vec3 p) { return s.rain > .08f && world_under_sky(s, p); }
 // The own gun is drawn with a narrower view than the world. This is the place in the world that looks as if it were at the drawn place on the gun.
-vec3 gun_to_world(const Sim& s, const View& v, vec3 p) {
-    vec3 q = rotate(conj(v.rot), p - v.eye); f32 fov = ui_env().gun_fov > 0 ? ui_env().gun_fov : lerpf(.93f, .72f, smooth01(s.players[v.me].ads)); f32 k = std::tan(v.fov_y * .5f) / std::tan(fov * .5f); return v.eye + rotate(v.rot, {q.x * k, q.y * k, q.z});
+vec3 gun_to_world(f32 ads, const View& v, vec3 p) {
+    vec3 q = rotate(conj(v.rot), p - v.eye); f32 fov = ui_env().gun_fov > 0 ? ui_env().gun_fov : lerpf(.93f, .72f, smooth01(ads)); f32 k = std::tan(v.fov_y * .5f) / std::tan(fov * .5f); return v.eye + rotate(v.rot, {q.x * k, q.y * k, q.z});
 }
+vec3 gun_to_world(const Sim& s, const View& v, vec3 p) { return gun_to_world(s.players[v.me].ads, v, p); }
 bool mine(const View& v, bool foe, int who) { return !foe && who == v.me && !v.third_person; }
 int enemy_index(const Sim& s, int id) { for (int i = 0; i < MAX_ENEMIES; i++) if (s.enemies[i].id == (u16)id && s.enemies[i].active()) return i; return -1; }
 bool muzzle_of(const Sim& s, const View& v, bool foe, int who, vec3& pos, vec3& dir) {
@@ -193,6 +195,9 @@ void bullet_hit(const Sim& s, const View& v, vec3 pos, vec3 n, Surface what, int
     const vec3 back = normalize(reflect(in, n)), out = pos + n * .012f, away = normalize(n + back * .45f); const f32 calm = 1.f / (1.f + .30f * (f32)std::min(l.hits++, 9)), far = clampf(1.35f - dist(pos, v.eye) / 38.f, .3f, 1.f), k = calm * far * heavy, z = lerpf(.75f, 1.f, calm) * heavy;
     const Stuff& m = STUFF[(int)what]; const f32 floor = falls_to(s, pos + n * .05f); const bool wet = wet_here(s, pos + n * .1f);
     if (t.part == fx::Part::Window) { car_window(v, t, away, k, floor); return; }
+    if (who >= 0 && who < SIM_PLAYERS && wdef(s.players[who].held().id).beam() && what != Surface::Water) {      // light leaves no hole: a burnt spot that goes on glowing for a while, sparks and a thread of smoke
+        decal(S_SCORCH, pos, n, .17f, 1, {1, 1, 1, .85f}, .8f, 40); sparks(out, away, .8f, many(8 * far), 2, 8, 16, floor, .30f, .010f); if (!twice(7000, pos, .22)) { emit({.look = L_GLOW, .pos = pos + n * .012f, .life = 1.5f, .s0 = .085f, .s1 = .030f, .col = {8.f, .85f, .20f, 1}}); smoke_puff(out, n * .3f + vec3{0, .5f, 0}, .04f, .30f, 1.1f, {.42f, .40f, .39f}, .20f); } return;
+    }
     if (what == Surface::Water || (wet && n.y > .7f && !prop)) water_jet(pos, away, k, floor);
     else if (wet) drops(out, away, .9f, many(7 * k), 1.f, 3.4f, floor, .009f);
     if (t.part == fx::Part::Tire) {                         // rubber crumbs, and once per wheel the air hisses out
@@ -688,6 +693,7 @@ void shot_fired(const SimEvent& e, const Sim& s, const View& v) {
         const vec3 rear = rotate(own ? v.rot : quat_yaw_pitch_roll(yaw_from_dir(dir), pitch_from_dir(dir), 0), a - b); shots[(size_t)((shot_next + (int)shots.size() - 1) % (int)shots.size())].rear = rear; launch(s, v, own, foe ? -1 : e.a, big, start, dir, rear); return;
     }
     if (WEAPONS[id].projectile_speed > 0) return;                                            // bolts and darts are things that fly, not lines
+    if (WEAPONS[id].beam()) { rays[(size_t)ray_next] = {start, hit, dir, foe ? -1 : e.a, 0, e.f > 0 && e.f < 125.f}; ray_next = (ray_next + 1) % (int)rays.size(); return; }
     if (Barred b; grate_struck(s, e, b)) bar_spark(s, v, b, dir);
     if (const f32 len = dist(start, hit); len > 1.5f && trace_n < (int)traces.size()) {
         constexpr vec3 TIER[4] = {{1.f, .80f, .50f}, {.45f, .80f, 1.f}, {.80f, .50f, 1.f}, {1.f, .62f, .16f}}; const vec3 col = foe && !post ? vec3{1.f, .52f, .24f} : TIER[tier]; const f32 b = (post ? 5.2f : foe ? 7.5f : tier ? 6.5f : 4.2f) * (quiet ? .35f : 1.f);
@@ -700,7 +706,7 @@ void shot_fired(const SimEvent& e, const Sim& s, const View& v) {
 }
 
 void fx_reset() { clouds_shown = 1.1f; clouds_at = 0;
-    pool.n = 0; trace_n = shell_n = shell_next = wash_n = sight_n = 0; for (Shot& q : shots) q.age = 9; for (Lamp& l : lamps) l = {}; for (Last& l : last) l = {}; for (Seen& q : seen) q = {}; for (f32& b : barrel) b = 0; for (Pane& q : panes) q = {}; for (Struck& q : struck) q = {}; for (Late& q : late) q = {}; for (Drip& q : drips) q = {}; for (Bleed& q : bleeds) q = {}; for (Tread& q : treads) q = {}; blows = {}; sway_still(); for (fx::Pane& p : fx::surface_panes()) p.gone = false; told = 0; told_t = 0; cloud_n = 0; flies = {}; boards = {}; leaks.clear(); leaks_of = nullptr; world = nullptr; spr_known = false; gfx_clear_decals();
+    pool.n = 0; trace_n = shell_n = shell_next = wash_n = sight_n = 0; for (Shot& q : shots) q.age = 9; for (Ray& q : rays) q.age = 9; for (Lamp& l : lamps) l = {}; for (Last& l : last) l = {}; for (Seen& q : seen) q = {}; for (f32& b : barrel) b = 0; for (Pane& q : panes) q = {}; for (Struck& q : struck) q = {}; for (Late& q : late) q = {}; for (Drip& q : drips) q = {}; for (Bleed& q : bleeds) q = {}; for (Tread& q : treads) q = {}; blows = {}; sway_still(); for (fx::Pane& p : fx::surface_panes()) p.gone = false; told = 0; told_t = 0; cloud_n = 0; flies = {}; boards = {}; leaks.clear(); leaks_of = nullptr; world = nullptr; spr_known = false; gfx_clear_decals();
 }
 void fx_event(const SimEvent& e, const Sim& s, const View& v) {
     know_sprites(); constexpr f32 DEG_FLOOR = .02f;
@@ -773,7 +779,7 @@ void fx_event(const SimEvent& e, const Sim& s, const View& v) {
         case Ev::TankShot: camera_shake(clampf(.72f - dist(e.pos, v.eye) / 60.f, 0, .6f), .38f); break;             // its fire and its smoke are world_vehicles.cpp; what you feel of it is here
         case Ev::RoboKnocked: { const int i = enemy_index(s, e.a); if (!twice(9000u + (u32)(u16)e.a, e.pos, 1)) dog_down(s, e.pos, i < 0 || s.enemies[i].state != EState::Knocked); break; }                       // an enemy's dog waits to be switched on again, ours is lost
         case Ev::DroneDown: electric(e.pos + vec3{0, .3f, 0}, 1.1f, 5, floor_below(s, e.pos + vec3{0, .3f, 0})); smoke_puff(e.pos + vec3{0, .3f, 0}, {0, .6f, 0}, .15f, .8f, 1.8f, {.2f, .2f, .21f}, .35f); break;
-        case Ev::RoboBoot: electric(e.pos + vec3{0, .4f, 0}, .5f, 2, floor_below(s, e.pos + vec3{0, .3f, 0})); break;
+        case Ev::RoboBoot: if (e.c < 2) electric(e.pos + vec3{0, .4f, 0}, .5f, 2, floor_below(s, e.pos + vec3{0, .3f, 0})); break;
         case Ev::SmokePop: for (int i = 0; i < 10; i++) { vec3 o = any_dir(); o.y = std::fabs(o.y) * .5f; smoke_puff(e.pos + vec3{0, .15f, 0}, o * rng.range(2.f, 5.f), .25f, 1.6f, rng.range(.9f, 1.5f), {.55f, .56f, .57f}, .5f, rng.f01() * .12f, .1f); } lamp(e.pos + vec3{0, .3f, 0}, {1, .8f, .6f}, 14, 6, .08f); break;
         default: break;
     }
@@ -794,10 +800,11 @@ void fx_dust(vec3 middle, vec3 half, f32 amount) {
     for (int i = many(26.f * size * amount); i > 0; i--) { const f32 z = rng.range(.012f, .05f); emit({.look = rng.chance(.6f) ? L_WOOD : L_CHIP, .pos = inside(), .vel = cone({0, 1, 0}, 1.35f) * rng.range(1.2f, 4.6f), .life = rng.range(2.f, 5.f), .s0 = z, .s1 = z, .col = {.50f, .38f, .25f, 1}, .drag = .5f, .grav = 9.8f, .spin = rng.signed1() * 12.f, .floor = floor, .bounce = .28f, .f0 = (f32)rng.irange(0, 3)}); }
 }
 void fx_update(const Sim& s, const View& v, f32 dt) {
+    own_ads = v.me >= 0 && v.me < SIM_PLAYERS ? s.players[v.me].ads : 0;
     know_sprites(); now = s.time; world = &s.world; constexpr f32 AMOUNT[4] = {.45f, .7f, 1.f, 1.2f}; density = AMOUNT[std::min<int>(gfx_settings().effects, 3)]; dt = clampf(dt, 0, .1f);
     { const Player& p = s.players[v.me]; const WeaponSlot& w = p.held(); own_aim = smooth01(p.ads); own_scope = gun_fx((int)w.id).has & GLASS || (w.attach & ATT_SCOPE) ? own_aim : 0.f; } sway_step(s, dt);
     for (Late& q : late) if (q.wait > 0 && (q.wait -= dt) <= 0) heavy_round(s, v, q.from, q.dir, q.reach, 2.5f);
-    pool.step(dt); for (Lamp& l : lamps) l.age += dt; for (Shot& q : shots) q.age += dt; for (Last& l : last) l.t += dt;
+    pool.step(dt); for (Lamp& l : lamps) l.age += dt; for (Shot& q : shots) q.age += dt; for (Ray& q : rays) q.age += dt; for (Last& l : last) l.t += dt;
     for (int i = 0; i < trace_n;) { Trace& t = traces[(size_t)i]; t.age += dt; if (t.age * t.speed - t.len > dist(t.a, t.b)) t = traces[(size_t)--trace_n]; else i++; }
     for (int i = 0; i < shell_n; i++) { Shell& c = shells[(size_t)i]; c.age += dt; if (c.body.resting && c.bounces > 90) continue;
         if (!c.body.resting && throw_step(c.body, s.world, dt, 12.f)) { c.bounces++; c.rate *= rng.range(.45f, .9f); c.axis = c.bounces > 1 ? vec3{0, rng.f01() < .5f ? 1.f : -1.f, 0} : any_dir(); if (c.kind != 3 && c.body.pos.y > 1.f && rng.f01() < (c.bounces == 1 ? .26f : .05f)) if (const RayHit h = s.world.ray(c.body.pos + vec3{0, .1f, 0}, {0, -1, 0}, .25f, 0); open_floor(h)) { c.body.pos.y = h.pos.y - (h.t_exit - h.t) - .02f; c.body.vel = c.body.vel * .4f; c.body.vel.y = -.8f; c.bounces = 0; c.rate = rng.range(12.f, 24.f); }      /* a narrow one slips between two bars and falls on */ if (length2(c.body.vel) < .04f) c.body.resting = true; } if (c.age > 5.f) c.body.resting = true;
@@ -948,9 +955,10 @@ void fx_draw(const View& v, Scene& out) {
     // Muzzle flashes stay on the muzzle as it is drawn in this very frame. Two or three frames: bright, larger and weaker, gone. No wide soft glow around them: the renderer makes one, and the rim of such a picture shows in the dark.
     for (Shot& h : shots) {
         constexpr f32 LIFE = .050f; if (h.age > LIFE) continue;
-        const GunFx& g = gun_fx(h.gun); const bool own = mine(v, h.foe, h.who), cyan = h.gun == (u8)WeaponId::DartBlaster; vec3 p2 = h.pos, d2; bool ok = false; if (own) ok = viewmodel_muzzle(p2, d2); else if (!h.foe && h.who >= 0 && h.who < SIM_PLAYERS) ok = characters_muzzle(false, h.who, p2, d2);
+        const GunFx& g = gun_fx(h.gun); const bool own = mine(v, h.foe, h.who), cyan = h.gun == (u8)WeaponId::DartBlaster, red = h.gun == (u8)WeaponId::RayGun; vec3 p2 = h.pos, d2; bool ok = false; if (own) ok = viewmodel_muzzle(p2, d2); else if (!h.foe && h.who >= 0 && h.who < SIM_PLAYERS) ok = characters_muzzle(false, h.who, p2, d2);
         if (ok) { h.pos = p2; if (h.side != 0) { const vec3 r = own ? rotate(v.rot, {1, 0, 0}) : normalize(cross(h.dir, vec3{0, 1, 0})); h.pos += r * h.side; } }
         const f32 t = h.age / LIFE, k = (1.f - t) * (1.f - t), grow = 1.f + .45f * t, z = h.size * (h.quiet ? .38f : 1.f) * (own ? .85f * lerpf(1.f, .70f, own_aim) * (g.has & RAPID ? .60f : 1.f) : 1.f), b = (own ? (h.quiet ? 1.8f : 4.6f) * lerpf(1.f, .72f, own_aim) * lerpf(1.f, .025f, own_scope) : h.quiet ? 3.f : 13.f) * k;       /* your own: so close to the eye that more would lay a pale veil over whoever you shoot at; aiming: smaller and weaker still */ const vec3 col = cyan ? vec3{.30f, .95f, 1.f} : vec3{1, .92f, .82f}; const vec4 c{col.x * b, col.y * b, col.z * b, 1}; const u16 fl = (u16)(ADD | (own ? (u32)SPRITE_VIEWMODEL : 0u)); const f32 along = std::fabs(dot(h.dir, normalize(h.pos - v.eye)));
+        if (red) { sprite(h.pos + h.dir * .04f, g.star * z * 1.6f * grow, {b * 1.2f, b * .10f, b * .05f, 1}, S_GLOW, fl); sprite(h.pos + h.dir * .04f, g.ball * z * grow, {b * 1.3f, b * .75f, b * .6f, 1}, S_GLOW, fl); light(h.pos + h.dir * .3f, {1.f, .12f, .06f}, g.power * k, 9.f, 1.3f); continue; }
         if (cyan) { sprite(h.pos + h.dir * .03f, g.star * z * 1.5f * grow, {c.x * .8f, c.y * .8f, c.z * .8f, 1}, S_ELECTRIC, fl, (f32)h.pic, h.turn); sprite(h.pos + h.dir * .03f, g.star * z * 1.7f * grow, {c.x * .5f, c.y * .5f, c.z * .5f, 1}, S_STAR, fl, 0, h.turn); light(h.pos + h.dir * .25f, {.35f, .95f, 1.f}, g.power * k, 9.f, 1.3f); continue; }
         sprite(h.pos + h.dir * (.03f * z), g.star * z * grow, c, S_MUZ_A, fl, (f32)h.pic, h.turn); sprite(h.pos + h.dir * (.02f * z), g.ball * z * 1.5f * grow, c, S_MUZ_C, fl, (f32)(h.pic ^ 1), h.turn + 1.f); if (along < .93f) sprite(h.pos + h.dir * (g.jet * z * grow * .46f), g.jet * z * grow, c, S_MUZ_B, (u16)(fl | SPRITE_STRETCH), (f32)h.pic, 0, h.dir, 1.f);
         if (g.has & BRAKE && !h.quiet && along > .25f) { const vec3 r = normalize(cross(h.dir, vec3{0, 1, 0})); for (int j = -1; j < 2; j += 2) { const f32 w = g.jet * z * grow * .62f; sprite(h.pos - h.dir * .07f + r * ((f32)j * w * .46f), w, {c.x * .8f, c.y * .8f, c.z * .8f, 1}, S_MUZ_B, (u16)(fl | SPRITE_STRETCH), (f32)((h.pic + j + 1) & 3), 0, r * (f32)j, 1.f); } }
@@ -963,6 +971,16 @@ void fx_draw(const View& v, Scene& out) {
         if (along < .97f) sprite(at - f.dir * (w * .44f), w, {b, b * .80f, b * .55f, 1}, S_MUZ_B, (u16)(ADD | SPRITE_STRETCH), (f32)(pic % 4), 0, -f.dir, 1.35f);
         sprite(at - f.dir * .06f, std::max(.34f * z * dance, 9.f * pixel * d), {b * 1.2f, b * .92f, b * .60f, 1}, S_MUZ_C, ADD, (f32)(pic % 4), (f32)pic * 1.3f); sprite(at - f.dir * .04f, std::max(.26f * z, 8.f * pixel * d), {b * 1.5f, b * 1.25f, b * .95f, 1}, S_GLOW, ADD);
         light(at - f.dir * (.35f * z), {1.f, .60f, .28f}, (big ? 40.f : 17.f) * (.8f + .35f * beat) * lerpf(.35f, 1.f, near), big ? 12.f : 8.f, .8f);
+    }
+    // The laser gun. A white-hot thread in a red beam, a wider haze around it that lights up in fog and smoke, and red light on everything beside it. It hangs on the gun as it is drawn in this very frame, so sweeping it draws a fan.
+    for (Ray& q : rays) if (q.age < RAY_S) {
+        const bool own = mine(v, false, q.who); vec3 from = q.a, d; if (own) { vec3 p, dd; if (viewmodel_muzzle(p, dd)) from = gun_to_world(own_ads, v, p); } else if (q.who >= 0 && q.who < SIM_PLAYERS && characters_muzzle(false, q.who, from, d)) {} const vec3 way = q.b - from; const f32 len = length(way), t = q.age / RAY_S, k = (1.f - t) * (1.f - t); if (len < .4f) continue; const vec3 u = way / len;
+        constexpr int PARTS = 10; for (int i = 0; i < PARTS; i++) {      // in pieces that grow longer, so that it is never thinner than a pixel far away nor a wall of light up close
+            const f32 x0 = std::pow((f32)i / PARTS, 2.f), x1 = std::pow((f32)(i + 1) / PARTS, 2.f); Beam b; b.a = from + way * x0; b.b = from + way * x1; const f32 z0 = std::max(.15f, dot(b.a - v.eye, fwd)), z1 = std::max(.15f, dot(b.b - v.eye, fwd)), near = std::min(z0, z1), thin = own ? sat(.35f + .65f * (len * x1) / 3.f) : 1.f; b.tex = spr[S_GLOW];
+            b.width = std::max(.16f * thin, 9.f * pixel * near); b.color = {2.4f * k, .10f * k, .05f * k, .55f}; out.beams.push_back(b); b.width = std::max(.050f * thin, 4.2f * pixel * near); b.color = {16.f * k, .85f * k, .38f * k, 1}; out.beams.push_back(b); b.width = std::max(.016f * thin, 1.7f * pixel * near); b.color = {22.f * k, 11.f * k, 8.f * k, 1}; out.beams.push_back(b);
+        }
+        for (f32 x = 1.6f; x < std::min(len, 26.f); x += 4.2f) light(from + u * x, {1.f, .10f, .05f}, 3.4f * k, 5.5f, .5f);
+        if (q.hits) { const vec3 at = q.b - u * .05f; const f32 far = std::max(.2f, dot(at - v.eye, fwd)); sprite(at, std::max(.34f, 11.f * pixel * far), {15.f * k, 1.2f * k, .5f * k, 1}, S_GLOW, ADD); sprite(at, std::max(.11f, 4.f * pixel * far), {24.f * k, 15.f * k, 11.f * k, 1}, S_GLOW, ADD); light(at - u * .2f, {1.f, .16f, .07f}, 11.f * k, 6.f, .5f); }
     }
     for (int i = 0; i < trace_n; i++) { const Trace& t = traces[(size_t)i]; const vec3 d = t.b - t.a; const f32 len = length(d), head = std::min(len, t.age * t.speed), tail = std::max(0.f, t.age * t.speed - t.len); if (len < .1f || head - tail < .02f) continue; Beam b; b.a = t.a + d * (tail / len); b.b = t.a + d * (head / len); b.width = t.width; b.color = t.col; b.tex = spr[S_TRACER]; out.beams.push_back(b); }
     for (int i = 0; i < sight_n; i++) {                     // in pieces, so that no part of the beam is thinner than a pixel and none of it thick

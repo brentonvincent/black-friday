@@ -59,8 +59,9 @@ std::string time_text(f64 s) {
 std::string version_text(const NetOther& o, const std::string& mine, bool gives) {
     if (!o.yes || (!o.newer && !o.older)) return {};
     const std::string both = " version of the game (" + o.version + ", yours is " + mine + "). ", them = net::who(o.host);
-    if (o.room.open_to_all) return o.newer ? "This room has a newer" + both + "If you know the host, ask for a room with a password: there you can get it right away." : "This room has an older" + both + "Look for another room, or open one yourself.";       // strangers may play together, but nobody gets a program from a stranger
-    if (o.newer) return them + " has a newer" + both + "Ask them for it, then join again.";
+    /* A newer one is only spoken of here when the host's copy cannot hand itself on: otherwise there is a question instead (update_can). */
+    if (o.newer) return o.room.open_to_all ? "This room has a newer" + both + "Look for it at " + HOME_PAGE + ", then join again." : them + " has a newer" + both + "Ask them for it, or look at " + HOME_PAGE + ".";
+    if (o.room.open_to_all) return "This room has an older" + both + "Look for another room, or open one yourself.";
     return them + " has an older" + both + (o.takes && gives ? "Open a room yourself: then " + them + " can get your version there." : "Give them yours, then play together.");
 }
 UpdateText update_text(const UpdateView& v) {
@@ -84,7 +85,7 @@ void update_start(const std::string& version) {
 }
 bool update_gives() { return U().mine.gives; }
 bool update_takes() { return U().mine.takes; }
-bool update_can(const NetOther& o) { return o.yes && o.newer && o.gives && !o.room.open_to_all && !o.room.password.empty() && update_takes(); }
+bool update_can(const NetOther& o) { return o.yes && o.newer && o.gives && update_takes(); }          // from a public room, too: what arrives is only taken with the maker's signature, so it does not matter whose computer it comes from
 void update_look(const NetConfig& c, const NetOther& o) {
     Updater& u = U(); update_no(); u.cfg = c; u.from = o; u.v = {}; u.v.host = o.host; u.v.mine = u.mine.version; u.v.theirs = o.version; u.run = std::make_shared<Run>(); u.run->mine = u.mine; u.own = 0; go(UpdateStep::Look); net_visit(c, o);
 }
@@ -143,6 +144,7 @@ Rejoin update_rejoin() {
     Rejoin r; const std::string path = user_dir() + REJOIN; const int k = open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC); if (k < 0) return r;
     struct stat st{}; char b[4096]; const ssize_t n = fstat(k, &st) || !S_ISREG(st.st_mode) || st.st_uid != geteuid() || st.st_mode & 077 ? 0 : read(k, b, sizeof b); close(k); unlink(path.c_str()); if (n <= 0 || std::fabs(difftime(time(nullptr), st.st_mtime)) > 600) return r;                  // an old one: the player has done something else since
     std::string_view t(b, (size_t)n); while (!t.empty()) { const size_t e = std::min(t.find('\n'), t.size()), q = t.find('='); const std::string_view key = t.substr(0, std::min(q, e)); std::string val(q < e ? t.substr(q + 1, e - q - 1) : ""); if (key == "room") r.room.name = val; else if (key == "password") r.room.password = val; else if (key == "at") r.at = val; else if (key == "host") r.host = val; else if (key == "trouble") r.trouble = val; t.remove_prefix(std::min(e + 1, t.size())); }
+    r.room.open_to_all = !r.room.name.empty() && r.room.password.empty() && r.at.empty();      /* a room without a password is a public one */
     r.yes = !r.room.name.empty() || !r.at.empty() || !r.trouble.empty(); return r;
 }
 void update_restart(const std::vector<std::string>& args) {

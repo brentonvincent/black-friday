@@ -9,8 +9,8 @@ static int failed = 0, checks = 0;
 struct Shake { int calls = 0; Uint16 low = 0, high = 0; };
 static bool SDLCALL on_rumble(void* user, Uint16 low, Uint16 high) { Shake& s = *(Shake*)user; s.calls++; s.low = low; s.high = high; return true; }
 struct Fake { SDL_JoystickID id = 0; SDL_Joystick* joy = nullptr; Shake shake;
-    void plug(const char* name, Uint16 vendor, Uint16 product, bool gamepad = true) {
-        SDL_VirtualJoystickDesc d; SDL_INIT_INTERFACE(&d); d.type = gamepad ? SDL_JOYSTICK_TYPE_GAMEPAD : SDL_JOYSTICK_TYPE_UNKNOWN; d.vendor_id = vendor; d.product_id = product; d.naxes = gamepad ? SDL_GAMEPAD_AXIS_COUNT : 2; d.nbuttons = gamepad ? 15 : 4; d.button_mask = gamepad ? 0x7fff : 0; d.axis_mask = gamepad ? 0x3f : 0; d.name = name; d.userdata = &shake; d.Rumble = on_rumble;
+    void plug(const char* name, Uint16 vendor, Uint16 product, bool gamepad = true, int buttons = 15, Uint32 named = 0x7fff) {
+        SDL_VirtualJoystickDesc d; SDL_INIT_INTERFACE(&d); d.type = gamepad ? SDL_JOYSTICK_TYPE_GAMEPAD : SDL_JOYSTICK_TYPE_UNKNOWN; d.vendor_id = vendor; d.product_id = product; d.naxes = gamepad ? SDL_GAMEPAD_AXIS_COUNT : 2; d.nbuttons = (Uint16)(gamepad ? buttons : 4); d.button_mask = gamepad ? named : 0; d.axis_mask = gamepad ? 0x3f : 0; d.name = name; d.userdata = &shake; d.Rumble = on_rumble;
         id = SDL_AttachVirtualJoystick(&d); joy = id ? SDL_OpenJoystick(id) : nullptr; if (joy) for (int a : {4, 5}) SDL_SetJoystickVirtualAxis(joy, a, -32768); }                      // triggers rest at one end of their way
     void pull() { if (joy) SDL_CloseJoystick(joy); if (id) SDL_DetachVirtualJoystick(id); joy = nullptr; id = 0; }
     void button(int b, bool on) { SDL_SetJoystickVirtualButton(joy, b, on); }
@@ -64,10 +64,19 @@ static void codes() {                                       // the number space,
     InputFrame f; f.pad.found = true; f.pad.left = {.7f, .7f}; f.pad_codes(.016f); int n = 0; for (int i = 0; i < 4; i++) n += f.held(CODE_PAD_LS + i); CHECK(n == 1, "a diagonal is %d directions", n);
     const f32 dt = 1 / 60.f; int flips = 0, was = -1; for (int i = 0; i < 120; i++) { f.begin(); const f32 a = 45 * DEG + std::sin((f32)i * .9f) * 3 * DEG; f.pad.left = {std::cos(a), std::sin(a)}; f.pad_codes(dt); int now = -1; for (int k = 0; k < 4; k++) if (f.held(CODE_PAD_LS + k)) now = k; flips += was >= 0 && now != was; was = now; } CHECK(flips == 0, "a thumb that trembles on the diagonal changes its mind %d times", flips);
 }
+static void on_the_back() {
+    constexpr int MR = CODE_PAD + 16, ML = CODE_PAD + 17; { Fake p; p.plug("Test Controller", 0x045e, 0x028e); frame(20); CHECK(in.pad.backs == 0, "none on the back: %d", in.pad.backs); p.pull(); frame(2); }
+    {   Fake p; p.plug("Test Controller Four", 0x045e, 0x0b12, true, 20, 0xfffff);      /* another product: the library remembers by that which buttons have names */ frame(3); CHECK(in.pad.backs == 15, "four with a name: %d", in.pad.backs); for (int b = 16; b < 20; b++) { p.button(b, true); frame(); CHECK(went(CODE_PAD + b), "back button %d", b); p.button(b, false); frame(); CHECK(!in.held(CODE_PAD + b), "back button %d stays down", b); } p.pull(); frame(2); }
+    {   // three buttons without a name: 15 repeats what the right trigger says, 16 hangs at first, 17 is a real one
+        Fake p; p.plug("Test Controller", 0x045e, 0x028e, true, 18, 0x7fff); p.button(16, true); frame(40); CHECK(in.pad.backs == 0 && in.pressed.empty(), "one that hangs counts"); for (int k = 0; k < 3; k++) { p.trigger(5, 1); p.button(15, true); frame(30); CHECK(in.held(CODE_PAD_RT) && in.pad.backs == 0, "the twin of a trigger counts"); p.trigger(5, 0); p.button(15, false); frame(3); }
+        p.button(16, false); frame(5); p.button(17, true); frame(2); CHECK(!in.pad.backs, "too early"); frame(40); CHECK(in.pad.backs == 2 && in.held(ML) && in.pad.last, "the first one that shows itself is the left one: %d", in.pad.backs); p.button(17, false); frame(2); CHECK(!in.held(ML), "let go");
+        p.trigger(5, 1); p.button(15, true); p.button(17, true); frame(2); CHECK(in.held(ML) && in.held(CODE_PAD_RT), "from then on it works while he fires, too"); p.trigger(5, 0); p.button(15, false); p.button(17, false); frame(3);
+        p.button(16, true); frame(40); CHECK(in.pad.backs == 3 && in.held(ML) && !in.held(MR), "a second one with a smaller number: that one is the left one now"); p.button(16, false); frame(2); p.button(17, true); frame(2); CHECK(in.held(MR) && !in.held(ML), "and the other one the right one"); p.button(17, false); frame(2); p.pull(); frame(2); CHECK(!in.pad.found, "gone"); }
+}
 int main() {
-    SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, "0x045e/0x028e,0x054c/0x0ce6,0x057e/0x2009"); SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0"); SDL_SetHint(SDL_HINT_JOYSTICK_LINUX_CLASSIC, "0"); SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy"); SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    SDL_SetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT, "0x045e/0x028e,0x045e/0x0b12,0x054c/0x0ce6,0x057e/0x2009"); SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0"); SDL_SetHint(SDL_HINT_JOYSTICK_LINUX_CLASSIC, "0"); SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy"); SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     codes(); const f64 t = time_now(); if (!SDL_InitSubSystem(SDL_INIT_EVENTS) || !pad_open()) { std::printf("no SDL: %s\n", SDL_GetError()); return 1; } std::printf("  ready after %.0f ms\n", (time_now() - t) * 1e3); frame(3);
     if (in.pad.found) { std::printf("a real controller is on this PC and answers: this test would touch it, so it stops\n"); pad_close(); return 1; }
-    one_controller(); in_a_fight(); two_controllers(); lamps(); rumble(); pad_close(); SDL_Quit();
+    one_controller(); in_a_fight(); two_controllers(); lamps(); on_the_back(); rumble(); pad_close(); SDL_Quit();
     std::printf("controllers %s (%d checks)\n", failed ? "FAILED" : "ok", checks); return failed ? 1 : 0;
 }

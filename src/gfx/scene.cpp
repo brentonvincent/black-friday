@@ -96,6 +96,7 @@ static void instances_setup(FrameCtx& f, f32 lod_scale) {
         if (d.flags & DRAW_ONLY_REFLECT_SHADOW) o.flags |= IF_ONLY_REFLECT_SHADOW;
         o.flags |= (d.flags / DRAW_HELD_BY & 15u) << 12;
         if (d.flags & DRAW_OUTLINE) { o.flags |= IF_OUTLINE; o.lm = vec4{d.outline, d.flags & DRAW_OUTLINE_SEEN ? -d.outline_strength : d.outline_strength}; f.outlines = true; }      // moving things have no lightmap, so the slot carries the outline color and how strong it is (below 0: only where the thing is in view)
+        o.flags |= (u32)d.heat << IF_HEAT_SHIFT;
         vec3 c0 = x.col3(0), c1 = x.col3(1), c2 = x.col3(2); o.scale = std::max({length(c0), length(c1), length(c2)}); if (dot(cross(c0, c1), c2) < 0) o.flags |= IF_MIRRORED;
         aabb box = m.info.bounds; bool skinned = m.info.skinned && d.bones >= 0 && (size_t)d.bones + m.bones <= in.bones.size();
         if (skinned) { box = {}; for (size_t b = 0; b < m.bone_box.size(); b++) if (m.bone_box[b].valid()) box.add(transform(in.bones[(size_t)d.bones + b], m.bone_box[b])); if (!box.valid() || !std::isfinite(box.lo.x + box.hi.x + box.lo.y + box.hi.y + box.lo.z + box.hi.z)) { complain_once("a body with a broken pose (not a number) was skipped: " + m.info.name); continue; } }

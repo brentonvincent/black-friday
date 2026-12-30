@@ -1,4 +1,4 @@
-// Black Friday - handing on the game itself: a host of a private room gives his newer version, a guest gets it. What session/update.cpp needs from the network; the bytes travel in net/haul.h. The pack of a map goes the same way to
+// Black Friday - handing on the game itself: a host gives his newer version, a guest gets it. What session/update.cpp needs from the network; the bytes travel in net/haul.h. The pack of a map goes the same way to
 // a guest who has our version already (session/map_pack.cpp): it is the version of the NetConfig that decides at the host's what he hears.
 // Nothing here writes a file or decides what is taken: the list that comes from the host is unread text until game_list_read() (net/sign.h) has found the maker's signature under it.
 #pragma once
